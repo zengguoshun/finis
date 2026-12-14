@@ -1,0 +1,262 @@
+/* 颜色库 · 荐色面板（Phase 2 E）——视觉按 docs/design-reference/README.md 毛桃基准 2.0：
+   荧光黄绿 #C6F24E 唯一强调色、白卡片＋细灰线框、MiSans 中文＋mono 色值；
+   变量自包含（--cl-*），不依赖 tokens.css（避免与 ZWORK-16 换肤并发写冲突）。 */
+
+.cl-panel {
+  --cl-lime: #c6f24e;
+  --cl-ink: #1b2a16;
+  --cl-ink2: #5a6270;
+  --cl-ink3: #9aa1ac;
+  --cl-bg: #f7f5ef;
+  --cl-card: #ffffff;
+  --cl-line: #e5e5e5;
+  /* Phase 3 集成：右侧停靠栏（flex 列，不覆盖画布；毛桃基准「左画布＋右面板组」） */
+  flex: none;
+  width: 300px;
+  margin: 12px 12px 12px 0;
+  max-height: calc(100% - 24px);
+  display: flex;
+  flex-direction: column;
+  background: var(--cl-bg);
+  border: 1px solid var(--cl-line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(27, 42, 22, 0.1);
+  font-family: 'MiSans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: var(--cl-ink);
+  z-index: 30;
+}
+
+.cl-panel.collapsed {
+  width: 44px;
+}
+
+.cl-panel.collapsed .cl-title {
+  display: none;
+}
+
+.cl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--cl-line);
+}
+
+.cl-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+}
+
+.cl-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--cl-lime);
+  flex: none;
+}
+
+.cl-collapse {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--cl-line);
+  border-radius: 6px;
+  background: var(--cl-card);
+  color: var(--cl-ink2);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.cl-body {
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.cl-section {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--cl-line);
+}
+
+.cl-section:last-child {
+  border-bottom: none;
+}
+
+.cl-sub {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cl-ink2);
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  margin-bottom: 8px;
+}
+
+.cl-hint {
+  font-size: 12px;
+  color: var(--cl-ink3);
+  padding: 6px 0;
+}
+
+.cl-target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--cl-card);
+  border: 1px solid var(--cl-line);
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+
+.cl-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  flex: none;
+}
+
+.cl-name {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl-hex {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--cl-ink2);
+  white-space: nowrap;
+}
+
+.cl-target .cl-name {
+  flex: 1;
+}
+
+.cl-matches {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cl-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: var(--cl-card);
+  border: 1px solid var(--cl-line);
+  border-radius: 8px;
+  padding: 7px 8px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+}
+
+.cl-row:hover {
+  border-color: var(--cl-ink);
+  box-shadow: 0 2px 8px rgba(27, 42, 22, 0.08);
+}
+
+.cl-row:active {
+  background: var(--cl-lime);
+}
+
+.cl-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.cl-de {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cl-ink);
+  flex: none;
+}
+
+.cl-de76 {
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--cl-ink3);
+}
+
+.cl-search {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--cl-line);
+  border-radius: 8px;
+  background: var(--cl-card);
+  padding: 7px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--cl-ink);
+  outline: none;
+}
+
+.cl-search:focus {
+  border-color: var(--cl-ink);
+  box-shadow: 0 0 0 3px rgba(198, 242, 78, 0.35);
+}
+
+.cl-count {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 10px;
+  color: var(--cl-ink3);
+  margin: 6px 0;
+}
+
+.cl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.cl-badge {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 9px;
+  color: var(--cl-ink);
+  background: var(--cl-lime);
+  border-radius: 4px;
+  padding: 2px 5px;
+  flex: none;
+}
+
+.cl-import {
+  width: 100%;
+  border: 1px solid var(--cl-ink);
+  border-radius: 8px;
+  background: var(--cl-ink);
+  color: #fff;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.cl-import:hover {
+  background: #24361d;
+}
+
+.cl-import:active {
+  background: var(--cl-lime);
+  color: var(--cl-ink);
+}

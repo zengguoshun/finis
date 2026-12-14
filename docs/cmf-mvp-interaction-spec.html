@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finis · CMF 标注 MVP 交互稿 v1.1（Phase 1）</title>
+<style>
+  :root{
+    --primary:#2F6BFF; --primary-weak:#E8EFFF;
+    --accent:#FF6B35; --accent-weak:#FFEDE5;
+    --ink-1:#1A1D21; --ink-2:#5A6270; --ink-3:#9AA1AC;
+    --bg:#F5F6F8; --line:#E4E7EC; --white:#FFFFFF;
+    --ok:#16A34A; --err:#DC2626; --warn:#D97706;
+    --r-sm:4px; --r-md:8px; --r-lg:12px;
+    --sh-card:0 8px 24px rgba(16,24,40,.12);
+    --sh-pop:0 12px 32px rgba(16,24,40,.18);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"PingFang SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;
+    background:var(--bg);color:var(--ink-1);font-size:14px;line-height:1.6;padding:32px 24px 64px}
+  .wrap{max-width:1080px;margin:0 auto}
+  h1{font-size:24px;font-weight:600;letter-spacing:.5px}
+  h2{font-size:18px;font-weight:600;margin:40px 0 4px;padding-left:10px;border-left:4px solid var(--primary)}
+  h3{font-size:15px;font-weight:600;margin:20px 0 8px;color:var(--ink-1)}
+  .sub{color:var(--ink-2);font-size:13px;margin:6px 0 0}
+  .badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--primary-weak);color:var(--primary);margin-left:8px;vertical-align:middle}
+  /* ===== 画框 ===== */
+  .screen{margin:16px 0 8px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--white);overflow:hidden}
+  .screen-head{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:#FBFCFD}
+  .screen-head b{font-size:14px}
+  .screen-head span{font-size:12px;color:var(--ink-3)}
+  .frame{position:relative;width:100%;height:520px;background:
+    linear-gradient(rgba(228,231,236,.5) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(228,231,236,.5) 1px,transparent 1px),#FAFBFC;
+    background-size:24px 24px}
+  .note{padding:12px 16px 16px;font-size:13px;color:var(--ink-2)}
+  .note li{margin:4px 0 4px 18px}
+  .note b{color:var(--ink-1)}
+  /* ===== 线框元素 ===== */
+  .topbar{position:absolute;top:0;left:0;right:0;height:56px;background:var(--white);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:12px;padding:0 16px}
+  .logo{font-weight:600;font-size:15px}
+  .btn{height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;border-radius:var(--r-sm);
+    font-size:13px;border:1px solid var(--line);color:var(--ink-1);background:var(--white)}
+  .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn.ghost{border-color:transparent;color:var(--ink-2)}
+  .btn.on{background:var(--primary-weak);border-color:var(--primary);color:var(--primary)}
+  .spacer{flex:1}
+  .zoom{font-size:12px;color:var(--ink-3);border:1px solid var(--line);border-radius:var(--r-sm);padding:3px 8px}
+  .drop{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:520px;height:260px;
+    border:2px dashed var(--primary);border-radius:var(--r-lg);background:var(--primary-weak);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+  .drop .ic{width:48px;height:48px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px}
+  .drop .t1{font-size:16px;font-weight:600;color:var(--ink-1)}
+  .drop .t2{font-size:12px;color:var(--ink-3)}
+  .photo{position:absolute;left:120px;top:110px;width:560px;height:330px;border-radius:var(--r-md);
+    background:linear-gradient(135deg,#DDE3EA 0%,#C6CFD9 45%,#B7C2CE 100%);box-shadow:var(--sh-card)}
+  .photo .obj{position:absolute;left:150px;top:90px;width:260px;height:150px;border-radius:40px 40px 24px 24px;
+    background:linear-gradient(160deg,#8FA0B3,#6E7F93)}
+  .photo .obj:after{content:"产品图区域（位图，等比缩放，最大边 ≤ 4096px）";position:absolute;left:0;right:0;bottom:-34px;
+    text-align:center;font-size:11px;color:var(--ink-3)}
+  /* 锚点 */
+  .anchor{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--accent);
+    border:2px solid #fff;box-shadow:0 0 0 3px rgba(255,107,53,.25)}
+  .anchor .no{position:absolute;left:-8px;top:-26px;min-width:22px;height:18px;padding:0 5px;border-radius:999px;
+    background:var(--accent);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center}
+  /* 放大镜 */
+  .loupe{position:absolute;width:72px;height:72px;border-radius:50%;border:3px solid var(--white);
+    box-shadow:var(--sh-pop);background:conic-gradient(#8FA0B3 0 25%,#6E7F93 0 50%,#7B8CA0 0 75%,#95A6B9 0);overflow:hidden}
+  .loupe .cross{position:absolute;left:50%;top:50%;width:11px;height:11px;transform:translate(-50%,-50%);
+    border:1.5px solid var(--accent)}
+  .loupe-tag{position:absolute;height:22px;padding:0 8px;border-radius:var(--r-sm);background:rgba(26,29,33,.88);
+    color:#fff;font-size:11px;display:flex;align-items:center;letter-spacing:.5px}
+  /* 引线（SVG） */
+  .lead{position:absolute;inset:0;pointer-events:none}
+  /* 标注卡 */
+  .card{position:absolute;width:320px;background:var(--white);border:1px solid var(--line);border-radius:var(--r-md);
+    box-shadow:var(--sh-card)}
+  .card .ch{height:40px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--line)}
+  .card .ch .num{width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;
+    display:flex;align-items:center;justify-content:center}
+  .card .ch .tt{font-size:13px;font-weight:600}
+  .card .ch .x{margin-left:auto;color:var(--ink-3);font-size:14px}
+  .card .cb{padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;align-items:center;gap:8px;min-height:32px}
+  .row .lb{width:56px;font-size:12px;color:var(--ink-2);flex:none}
+  .field{flex:1;height:32px;border:1px solid var(--line);border-radius:var(--r-sm);display:flex;align-items:center;
+    padding:0 10px;font-size:12px;color:var(--ink-1);background:var(--white)}
+  .field.focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(47,107,255,.15)}
+  .swatch{width:32px;height:32px;border-radius:var(--r-sm);border:1px solid var(--line);background:#6E7F93;flex:none}
+  .hex{width:86px;font-family:Consolas,monospace;letter-spacing:.5px}
+  .card .cf{height:44px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 16px}
+  /* 标注点 */
+  .callout{position:absolute;display:flex;align-items:flex-start;gap:6px;font-size:11px;color:var(--ink-2);max-width:190px}
+  .callout .dot{width:16px;height:16px;border-radius:50%;background:var(--ink-1);color:#fff;font-size:10px;
+    display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
+  .dim{position:absolute;font-size:10px;color:var(--primary);background:#fff;border:1px solid var(--primary);
+    border-radius:3px;padding:1px 5px;letter-spacing:.3px}
+  /* 弹窗 */
+  .mask{position:absolute;inset:0;background:rgba(16,24,40,.45)}
+  .modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:480px;background:#fff;
+    border-radius:var(--r-lg);box-shadow:var(--sh-pop);overflow:hidden}
+  .modal .mh{height:52px;display:flex;align-items:center;padding:0 20px;font-size:15px;font-weight:600;border-bottom:1px solid var(--line)}
+  .modal .mb{padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+  .modal .mf{height:60px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 20px}
+  .seg{display:flex;gap:8px}
+  .seg .s{height:32px;padding:0 16px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:12px;
+    display:flex;align-items:center;color:var(--ink-2)}
+  .seg .s.on{border-color:var(--primary);background:var(--primary-weak);color:var(--primary);font-weight:600}
+  .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-1)}
+  .chk .box{width:14px;height:14px;border-radius:3px;border:1px solid var(--primary);background:var(--primary);
+    color:#fff;font-size:9px;display:flex;align-items:center;justify-content:center}
+  .toast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);height:40px;padding:0 18px;
+    background:rgba(26,29,33,.92);color:#fff;border-radius:var(--r-sm);font-size:13px;display:flex;align-items:center;gap:8px}
+  .toast .ok{color:#4ADE80}
+  /* 规范表 */
+  table{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:13px;background:#fff;border-radius:var(--r-md);overflow:hidden}
+  th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+  th{background:#F0F2F5;font-weight:600;font-size:12px;color:var(--ink-2)}
+  td code{background:#F0F2F5;padding:1px 6px;border-radius:3px;font-size:12px}
+  .swatches{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+  .sw-card{width:150px;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:#fff}
+  .sw-card .c{height:56px}
+  .sw-card .m{padding:8px 10px;font-size:11px;color:var(--ink-2);line-height:1.5}
+  .sw-card .m b{display:block;font-size:12px;color:var(--ink-1)}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  .flow .step{height:30px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid var(--line);
+    font-size:12px;display:flex;align-items:center;color:var(--ink-1)}
+  .flow .arr{color:var(--ink-3)}
+  .ab{border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px;background:#fff;margin:10px 0}
+  .ab .tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:3px;margin-right:8px}
+  .ab .tag.a{background:var(--primary-weak);color:var(--primary)}
+  .ab .tag.b{background:var(--accent-weak);color:var(--accent)}
+  .rec{font-size:11px;color:var(--ok);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Finis · CMF 标注 · MVP 交互稿 <span class="badge">Phase 1 · v1.1</span></h1>
+  <p class="sub">主链路：导入产品图 → 点击打点（自动取色）→ 标注卡弹出 → 自动引线 → 导出成品图。
+  本文档覆盖主链路各屏的交互行为、状态、尺寸、间距与视觉规范；标注为「待拍板」处请 zengguoshun 决策。
+  <b>v1.1 变更</b>：按拍板「导出格式取 PNG」，导出弹窗仅保留 PNG＋倍率（1x/2x/4x），SVG 移至 Phase 2 导出引擎。</p>
+
+  <div class="flow">
+    <div class="step">① 导入产品图</div><div class="arr">→</div>
+    <div class="step">② 点击打点 + 自动取色</div><div class="arr">→</div>
+    <div class="step">③ 标注卡弹出</div><div class="arr">→</div>
+    <div class="step">④ 自动引线</div><div class="arr">→</div>
+    <div class="step">⑤ 导出成品（PNG）</div>
+  </div>
+
+  <!-- ================= S0 空态/导入 ================= -->
+  <h2>① 空态 · 导入产品图</h2>
+  <div class="screen">
+    <div class="screen-head"><b>S0 空态（首次进入 / 未导入图片）</b><span>顶部工具栏常驻 · 中央画布</span></div>
+    <div class="frame">
+      <div class="topbar">
+        <div class="logo">Finis · CMF 标注</div>
+        <div class="btn primary">导入图片</div>
+        <div class="btn on">✦ 打点</div>
+        <div class="btn">选择</div>
+        <div class="spacer"></div>
+        <div class="zoom">100%</div>
+        <div class="btn primary">导出</div>
+      </div>
+      <div class="drop">
+        <div class="ic">↑</div>
+        <div class="t1">拖拽产品图到此处，或点击「导入图片」</div>
+        <div class="t2">支持 JPG / PNG / WebP · 单文件 ≤ 20MB · 最长边 ≤ 4096px</div>
+      </div>
+      <div class="callout" style="left:24px;top:340px"><div class="dot">1</div>
+        <div><b>工具栏高 56px</b>，仅 5 个入口：Logo / 导入 / 打点 / 选择 / 导出（右对齐）＋缩放显示。MVP 不放二级菜单。</div></div>
+      <div class="callout" style="right:24px;top:340px"><div class="dot">2</div>
+        <div><b>拖拽区 520×260px</b>，虚线 2px 主色；拖入悬停时变实线并显示「松开导入」。</div></div>
+    </div>
+    <div class="note"><b>状态与反馈：</b>
+      <li>默认激活「打点」工具（主链路第一动作，减少一次点击）；未导入图片时点击画布 → toast 提示「请先导入产品图」。</li>
+      <li>格式 / 大小不合规 → 红色 toast（错误态）：「仅支持 JPG/PNG/WebP，且不超过 20MB」，3s 自动消失。</li>
+      <li>导入中：拖拽区变为进度条（0–100%）；完成后图片等比缩放居中，缩放值显示实际比例（适应窗口）。</li>
+    </div>
+  </div>
+
+  <!-- ================= S1 打点 + 取色 ================= -->
+  <h2>② 点击打点 · 自动取色</h2>
+  <div class="screen">
+    <div class="screen-head"><b>S1 打点中（悬停放大镜 → 点击固化锚点）</b><span>光标：十字线 crosshair</span></div>
+    <div class="frame">
+      <div class="topbar">
+        <div class="logo">Finis · CMF 标注</div>
+        <div class="btn">导入图片</div>
+        <div class="btn on">✦ 打点</div>
+        <div class="btn">选择</div>
+        <div class="spacer"></div>
+        <div class="zoom">200%</div>
+        <div class="btn primary">导出</div>
+      </div>
+      <div class="photo"><div class="obj"></div></div>
+      <div class="loupe" style="left:432px;top:170px"><div class="cross"></div></div>
+      <div class="loupe-tag" style="left:412px;top:250px">#6E7F93 · sRGB</div>
+      <div class="anchor" style="left:462px;top:224px"><div class="no">1</div></div>
+      <div class="dim" style="left:520px;top:140px">放大镜 72×72px · 倍率 3.5×</div>
+      <div class="dim" style="left:408px;top:284px">色值标签 高 22px</div>
+      <div class="callout" style="left:24px;top:392px"><div class="dot">1</div>
+        <div><b>悬停</b>：光标右下偏移 (16, 16)px 处显示 <b>3.5× 放大镜（72×72px）</b>，中心十字 11px；下方悬浮色值标签显示 sRGB HEX。</div></div>
+      <div class="callout" style="right:24px;top:392px"><div class="dot">2</div>
+        <div><b>点击</b>：生成 <b>12px 锚点</b>（2px 白描边＋橙色光圈），顶部显示编号徽标；取色结果即时写入标注卡「颜色」字段，可再手改。</div></div>
+    </div>
+    <div class="note"><b>状态与反馈：</b>
+      <li>取色规则：取点击点 3×3 邻域的平均色，输出 sRGB HEX（大写，如 <code>#6E7F93</code>），同步显示 RGB 三值（只读）。</li>
+      <li>点击空白（无部件处）同样生成锚点——MVP 不做部件识别，点击即打点。</li>
+      <li>Esc / 右键 → 退出打点模式（工具按钮恢复未选中）；锚点 hover 放大光圈 + 显示编号，单击锚点（选择工具下）可拖动或删除。</li>
+    </div>
+  </div>
+
+  <!-- ================= S2 标注卡 + 引线 ================= -->
+  <h2>③ 标注卡弹出 · ④ 自动引线</h2>
+  <div class="screen">
+    <div class="screen-head"><b>S2 打点后即时弹出（编辑态）＋ 引线自动连接</b><span>卡宽 320px · 引线折线 1.5px</span></div>
+    <div class="frame">
+      <div class="topbar">
+        <div class="logo">Finis · CMF 标注</div>
+        <div class="btn">导入图片</div>
+        <div class="btn on">✦ 打点</div>
+        <div class="btn">选择</div>
+        <div class="spacer"></div>
+        <div class="zoom">200%</div>
+        <div class="btn primary">导出</div>
+      </div>
+      <div class="photo"><div class="obj"></div></div>
+      <svg class="lead" width="100%" height="100%">
+        <polyline points="468,230 492,230 560,230 584,252" fill="none" stroke="#4A5568" stroke-width="1.5"/>
+        <circle cx="468" cy="230" r="3" fill="#4A5568"/>
+      </svg>
+      <div class="anchor" style="left:462px;top:224px"><div class="no">1</div></div>
+      <div class="card" style="left:584px;top:136px">
+        <div class="ch"><div class="num">1</div><div class="tt">标注卡 · 编辑中</div><div class="x">×</div></div>
+        <div class="cb">
+          <div class="row"><div class="lb">颜色</div><div class="swatch"></div>
+            <div class="field hex">#6E7F93</div><div class="field" style="flex:0 0 110px;color:var(--ink-3)">R110 G127 B147</div></div>
+          <div class="row"><div class="lb">材料</div><div class="field focus">铝合金 · 喷砂</div></div>
+          <div class="row"><div class="lb">工艺</div><div class="field">阳极氧化</div></div>
+          <div class="row"><div class="lb">备注</div><div class="field" style="color:var(--ink-3)">选填</div></div>
+        </div>
+        <div class="cf"><div class="btn ghost">删除</div><div class="btn primary">完成</div></div>
+      </div>
+      <div class="dim" style="left:584px;top:112px">320 × 约 240px</div>
+      <div class="dim" style="left:512px;top:206px">水平段 24px</div>
+      <div class="callout" style="left:24px;top:392px"><div class="dot">1</div>
+        <div><b>引线</b>：锚点 → 水平引出 24px → 折线段 → 接卡片一侧边缘中点。线宽 1.5px <code>#4A5568</code>，端点 6px 圆点；选中时 2.5px 主色。</div></div>
+      <div class="callout" style="right:24px;top:392px"><div class="dot">2</div>
+        <div><b>卡片弹出位置</b>：锚点右上偏移 (24, −24)px；距窗口边缘 &lt;24px 时自动翻到另一侧（待拍板方案 A/B）。</div></div>
+    </div>
+    <div class="note"><b>卡片规格：</b>
+      <li>宽 <b>320px</b>（min 288 / max 360），圆角 8px，阴影 <code>0 8px 24px rgba(16,24,40,.12)</code>，边框 1px #E4E7EC；头 40px / 身（行高 32px，行间距 8px，内边距 16px）/ 脚 44px。</li>
+      <li>字段：颜色（32×32 色块 + HEX + RGB 只读）、材料、工艺、备注。MVP 全部为自由文本输入（材料/工艺库留 Phase 2）。</li>
+      <li><b>行为</b>：打点后自动弹出并聚焦「材料」；点「完成」/ Esc / 点击画布空白 → 收起为 <b>28px 圆形徽标</b>（显示编号，hover 展开预览）；拖动卡片引线实时跟随重算。</li>
+      <li>引线重叠策略：同侧多卡垂直间距 ≥ 16px，自动向下顺延；引线与卡片交叠时引线绘制在卡片下层。</li>
+    </div>
+  </div>
+
+  <!-- ================= S3 导出 ================= -->
+  <h2>⑤ 导出成品</h2>
+  <div class="screen">
+    <div class="screen-head"><b>S3 导出弹窗 → 成功反馈</b><span>模态 480px · 遮罩 45% 黑 · MVP 仅 PNG</span></div>
+    <div class="frame">
+      <div class="topbar">
+        <div class="logo">Finis · CMF 标注</div>
+        <div class="btn">导入图片</div>
+        <div class="btn">✦ 打点</div>
+        <div class="btn">选择</div>
+        <div class="spacer"></div>
+        <div class="zoom">200%</div>
+        <div class="btn primary">导出</div>
+      </div>
+      <div class="photo" style="opacity:.7"><div class="obj"></div></div>
+      <div class="mask"></div>
+      <div class="modal">
+        <div class="mh">导出</div>
+        <div class="mb">
+          <div class="row"><div class="lb">格式</div>
+            <div class="seg"><div class="s on">PNG</div><div class="s" style="opacity:.45;text-decoration:line-through">SVG</div></div>
+            <div style="font-size:11px;color:var(--ink-3)">SVG 留 Phase 2 导出引擎</div></div>
+          <div class="row"><div class="lb">倍率</div>
+            <div class="seg"><div class="s">1x</div><div class="s on">2x</div><div class="s">4x</div></div></div>
+          <div class="row"><div class="lb">内容</div>
+            <div style="display:flex;gap:16px">
+              <div class="chk"><div class="box">✓</div>产品图</div>
+              <div class="chk"><div class="box">✓</div>标注卡</div>
+              <div class="chk"><div class="box">✓</div>引线</div>
+            </div></div>
+          <div class="row"><div class="lb">文件名</div>
+            <div class="field">产品图-Finis-20261209.png</div></div>
+        </div>
+        <div class="mf"><div class="btn">取消</div><div class="btn primary">导出</div></div>
+      </div>
+      <div class="toast"><span class="ok">✓</span> 导出成功：产品图-Finis-20261209.png</div>
+    </div>
+    <div class="note"><b>状态与反馈：</b>
+      <li>入口：工具栏右上「导出」。弹窗居中模态，遮罩 rgba(16,24,40,.45)；Esc / 遮罩点击 / 取消关闭。</li>
+      <li>格式固定 <b>PNG</b>（按拍板执行；SVG 与六格式留 Phase 2 导出引擎）；倍率 1x/2x/4x，导出分辨率＝画布显示尺寸 × 倍率，2x 为默认。</li>
+      <li>点击「导出」→ 按钮变为 loading（禁用）→ 成功：绿色 toast 3s ＋ 浏览器/系统保存文件；失败：红色 toast「导出失败，请重试」，弹窗保留已填参数。</li>
+      <li>导出内容默认全选（产品图/标注卡/引线）；任一项取消勾选即不绘制在成品图中。</li>
+    </div>
+  </div>
+
+  <!-- ================= 视觉规范 ================= -->
+  <h2>视觉规范（Design Tokens）</h2>
+
+  <h3>色彩</h3>
+  <div class="swatches">
+    <div class="sw-card"><div class="c" style="background:#2F6BFF"></div><div class="m"><b>Primary #2F6BFF</b>主按钮、选中态、聚焦框</div></div>
+    <div class="sw-card"><div class="c" style="background:#FF6B35"></div><div class="m"><b>Accent #FF6B35</b>锚点、编号徽标、强调</div></div>
+    <div class="sw-card"><div class="c" style="background:#1A1D21"></div><div class="m"><b>Ink-1 #1A1D21</b>标题、主文本</div></div>
+    <div class="sw-card"><div class="c" style="background:#5A6270"></div><div class="m"><b>Ink-2 #5A6270</b>正文、标签文本</div></div>
+    <div class="sw-card"><div class="c" style="background:#9AA1AC"></div><div class="m"><b>Ink-3 #9AA1AC</b>占位、辅助说明</div></div>
+    <div class="sw-card"><div class="c" style="background:#4A5568"></div><div class="m"><b>Leader #4A5568</b>引线默认色</div></div>
+    <div class="sw-card"><div class="c" style="background:#F5F6F8"></div><div class="m"><b>Bg #F5F6F8</b>应用底色</div></div>
+    <div class="sw-card"><div class="c" style="background:#E4E7EC"></div><div class="m"><b>Line #E4E7EC</b>边框、分隔线</div></div>
+    <div class="sw-card"><div class="c" style="background:#16A34A"></div><div class="m"><b>Success #16A34A</b>导出成功</div></div>
+    <div class="sw-card"><div class="c" style="background:#DC2626"></div><div class="m"><b>Error #DC2626</b>错误提示</div></div>
+  </div>
+  <p class="sub">MVP 仅浅色主题；深色主题与中英双语留 Phase 2（与需求拆解的砍减范围一致）。</p>
+
+  <h3>字体与字号</h3>
+  <table>
+    <tr><th>用途</th><th>字号/行高</th><th>字重</th><th>说明</th></tr>
+    <tr><td>弹窗标题</td><td>15px / 24px</td><td>600</td><td>导出弹窗、标注卡标题</td></tr>
+    <tr><td>卡片字段值</td><td>13px / 20px</td><td>400</td><td>输入框文本</td></tr>
+    <tr><td>正文/说明</td><td>13px / 22px</td><td>400</td><td>提示、次级信息</td></tr>
+    <tr><td>标签/控件</td><td>12px / 18px</td><td>400</td><td>字段标签、按钮、toast</td></tr>
+    <tr><td>辅助/标注</td><td>11px / 16px</td><td>400</td><td>色值标签、编号徽标</td></tr>
+    <tr><td>HEX 色值</td><td>12px</td><td>500</td><td>Consolas / 等宽字体</td></tr>
+  </table>
+  <p class="sub">字体栈：<code>"PingFang SC", "Microsoft YaHei", -apple-system, "Segoe UI", sans-serif</code>；数字与色值用等宽字体避免跳动。</p>
+
+  <h3>间距 / 圆角 / 阴影（8pt 网格）</h3>
+  <table>
+    <tr><th>Token</th><th>值</th><th>用途</th></tr>
+    <tr><td><code>space-1</code></td><td>4px</td><td>图标与文字间隙</td></tr>
+    <tr><td><code>space-2</code></td><td>8px</td><td>控件间隙、卡片行间距</td></tr>
+    <tr><td><code>space-3</code></td><td>12px</td><td>分组间距</td></tr>
+    <tr><td><code>space-4</code></td><td>16px</td><td>卡片内边距、多卡垂直间距</td></tr>
+    <tr><td><code>space-5</code></td><td>24px</td><td>卡片与锚点偏移、页面留白</td></tr>
+    <tr><td><code>radius-sm/md/lg</code></td><td>4 / 8 / 12px</td><td>按钮输入框 / 标注卡 / 弹窗与拖拽区</td></tr>
+    <tr><td><code>shadow-card</code></td><td>0 8px 24px rgba(16,24,40,.12)</td><td>标注卡</td></tr>
+    <tr><td><code>shadow-pop</code></td><td>0 12px 32px rgba(16,24,40,.18)</td><td>弹窗、放大镜</td></tr>
+    <tr><td>控件高度</td><td>32px（按钮/输入框）· 40px（卡头）· 44px（卡脚）· 56px（工具栏）</td><td>统一触达尺寸 ≥32px</td></tr>
+  </table>
+
+  <h3>交互状态（通用）</h3>
+  <table>
+    <tr><th>元素</th><th>默认</th><th>Hover</th><th>按下/选中</th><th>禁用</th></tr>
+    <tr><td>主按钮</td><td>#2F6BFF 底白字</td><td>加深 6%</td><td>再加深 ＋ 0 0 0 3px 蓝光圈</td><td>底 #C7D2FE，字 #fff</td></tr>
+    <tr><td>次按钮</td><td>白底灰边</td><td>底 #F5F6F8</td><td>边框变主色</td><td>文字 #9AA1AC</td></tr>
+    <tr><td>输入框</td><td>边框 #E4E7EC</td><td>边框 #C7CDD6</td><td>边框主色＋3px 光圈</td><td>底 #F5F6F8</td></tr>
+    <tr><td>锚点</td><td>12px 橙圆＋白描边</td><td>光圈放大至 24px</td><td>主色填充＋拖动手势</td><td>—</td></tr>
+    <tr><td>引线</td><td>1.5px #4A5568</td><td>2px #1A1D21</td><td>2.5px 主色</td><td>—</td></tr>
+  </table>
+
+  <h3>键盘 / 快捷键（MVP 最小集）</h3>
+  <table>
+    <tr><th>按键</th><th>行为</th></tr>
+    <tr><td><code>Esc</code></td><td>关闭弹窗 → 取消卡片编辑收起 → 退出打点模式（按上下文逐级退出）</td></tr>
+    <tr><td><code>Delete</code></td><td>选中锚点/卡片时删除该标注（含锚点、引线、卡片）</td></tr>
+    <tr><td><code>Ctrl/Cmd + Z</code></td><td>撤销上一次打点（MVP 只做单步撤销）</td></tr>
+    <tr><td><code>Enter</code></td><td>卡片编辑中确认「完成」</td></tr>
+  </table>
+
+  <!-- ================= 待拍板 ================= -->
+  <h2>待 zengguoshun 拍板（2 组，各 2 方案）</h2>
+
+  <div class="ab">
+    <span class="tag a">方案 A</span><span class="tag b">方案 B</span>
+    <b>拍板点 1 · 标注卡弹出位置</b><br>
+    <b>A. 跟随锚点浮动</b>（推荐）：卡片弹在锚点右上偏移 (24, −24)px，贴着部件就近标注，引线短、观感接近 CMF-FLOW；代价是要写边缘避让与多卡顺延逻辑。<br>
+    <b>B. 右侧固定面板</b>：卡片固定在右侧 360px 面板内，实现最简单、无遮挡；代价是引线长、图上阅读时视线来回跳，偏离参考产品体验。
+    <div class="rec">推荐 A：主链路的核心体验就是「点哪标哪」，就近弹出是关键；避让逻辑 MVP 可简化为「只做窗口边缘翻转＋垂直顺延」。</div>
+  </div>
+
+  <div class="ab">
+    <span class="tag a">方案 A</span><span class="tag b">方案 B</span>
+    <b>拍板点 2 · 引线走向</b><br>
+    <b>A. 折线（水平段 + 转折段）</b>（推荐）：锚点水平引出 24px 再折向卡片，工业标注图纸感、实现简单、SVG 导出干净。<br>
+    <b>B. 贝塞尔曲线</b>：线条柔和更现代，但多标注时曲线易交叠、导出后视觉混乱，且命中/吸附逻辑更复杂。
+    <div class="rec">推荐 A：与参考产品「引线水平对齐」的能力描述一致，Phase 2 智能排版再升级对齐算法。</div>
+  </div>
+
+  <h2>范围边界（MVP 不做，与第 1 棒砍减一致）</h2>
+  <p class="sub">无限画布、智能排版、CLOWN 自动建标、拾色荐色、材料/工艺库下拉、中英双语、深色主题、SVG 及六格式导出、旧工程兼容 —— 全部留 Phase 2/3；本稿中的界面均按 MVP 最小集设计，但工具栏与卡片字段已预留扩展位。</p>
+
+</div>
+</body>
+</html>

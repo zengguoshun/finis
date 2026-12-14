@@ -1,0 +1,57 @@
+/* Design Tokens —— 视觉规范 2.0（毛桃基准，docs/cmf-label-card-v2-spec.md） */
+:root {
+  /* 深绿黑：实心主按钮底 / 强调字（蓝主色 #2F6BFF 退役） */
+  --primary: #1b2a16;
+  --primary-hover: #24381c;
+  --primary-weak: #eef5e2;
+  --on-primary: #ffffff;
+  /* 唯一强调色：荧光黄绿（编号圆徽 / 激活态 / 滑杆） */
+  --accent: #c6f24e;
+  --accent-weak: #f2fbd9;
+  /* 荧光绿上的深字 */
+  --lime-ink: #1b2a16;
+  --ink-1: #1a1d21;
+  --ink-2: #5a6270;
+  --ink-3: #9aa1ac;
+  --leader: #1b2a16;
+  --bg: #f7f5ef;
+  --line: #e5e5e5;
+  --white: #ffffff;
+  --ok: #16a34a;
+  --err: #dc2626;
+  /* 毛桃基准唯一强调色（docs/design-reference/README.md） */
+  --lime: #c6f24e;
+
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+
+  --sh-card: 0 8px 24px rgba(16, 24, 40, 0.12);
+  --sh-pop: 0 12px 32px rgba(16, 24, 40, 0.18);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+
+  --toolbar-h: 56px;
+
+  --font-stack: 'MiSans', 'PingFang SC', 'Microsoft YaHei', -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', Consolas, monospace;
+}
+
+/* ===== 明暗双主题扩展位（ZWORK-16 验收：留扩展位，不落切换入口） =====
+   深色值为草案（ref-02 采样 #101010 级面板），Phase 2/3 深色细化稿定稿；
+   标注卡与导出成品保持白卡（基准深色主题下画布卡仍为白底）。 */
+html[data-theme='dark'] {
+  --primary: #c6f24e;
+  --primary-hover: #d4fa63;
+  --primary-weak: #26310f;
+  --on-primary: #1b2a16;
+  --ink-1: #f2f1ec;
+  --ink-2: #a8a89e;
+  --ink-3: #6d6d66;
+  --bg: #0e0e0e;
+  --line: #2a2a2a;
+}

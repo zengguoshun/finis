@@ -1,0 +1,194 @@
+/**
+ * 开发自测（开发口径）：npm run dev 走通
+ * 导入 JPG/PNG → 打点取色（HEX 正确）→ 标注卡（自动聚焦材料）→ 折线引线 → 导出 2x PNG 成品。
+ *
+ * 运行：npm run selftest
+ * 产物：out/selftest-*.png（应用截图）、out/export-2x.png（导出成品）
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { chromium } from 'playwright-core';
+import { makeTestImage } from './make-test-image.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = join(root, 'out');
+mkdirSync(outDir, { recursive: true });
+
+const TOOLBAR_H = 56;
+const NAT_W = 1600;
+const NAT_H = 1200;
+const PORT = 5173;
+const URL = `http://localhost:${PORT}`;
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(`自测失败：${msg}`);
+  console.log(`  ✓ ${msg}`);
+}
+
+function pngSize(path) {
+  const buf = readFileSync(path);
+  assert(buf.readUInt32BE(12) === 0x49484452, '导出文件是合法 PNG（含 IHDR）');
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+}
+
+async function waitForServer(url, timeoutMs = 30000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+    } catch {
+      /* 未就绪 */
+    }
+    await sleep(300);
+  }
+  throw new Error('dev server 启动超时');
+}
+
+async function main() {
+  // 1. 测试图片 fixture
+  const imgPath = join(outDir, 'product-sample.png');
+  makeTestImage(imgPath);
+  console.log(`[1/6] 测试产品图生成：${imgPath}`);
+
+  // 2. 启动 npm run dev（vite，直接以 node 启动便于回收进程）
+  const dev = spawn(
+    process.execPath,
+    [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(PORT), '--strictPort'],
+    { cwd: root, stdio: 'ignore' },
+  );
+  let browser;
+  try {
+    await waitForServer(URL);
+    console.log(`[2/6] dev server 就绪：${URL}`);
+
+    // 3. 打开应用、导入图片
+    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    const page = await context.newPage();
+    await page.goto(URL);
+    await page.setInputFiles('input[type=file]', imgPath);
+    await page.waitForSelector('.drop', { state: 'detached', timeout: 10000 });
+    console.log('[3/6] 导入产品图成功（拖拽区消失，画布显示图片）');
+
+    // 4. 打点取色 + 标注卡 + 引线
+    const fitScale = Math.min(1440 / NAT_W, (900 - TOOLBAR_H) / NAT_H, 1);
+    const sceneW = NAT_W * fitScale;
+    const sceneH = NAT_H * fitScale;
+    // 居中口径按 .stage 实测（Phase 3 集成：右侧停靠面板后舞台宽 ≠ 窗口宽）
+    const stageBox = await page.locator('.stage').boundingBox();
+    const zoom = Math.min(stageBox.width / sceneW, stageBox.height / sceneH, 1);
+    const offsetX = stageBox.x + (stageBox.width - sceneW * zoom) / 2;
+    const offsetY = stageBox.y + (stageBox.height - sceneH * zoom) / 2;
+
+    // 产品色块中心（800,600）的屏幕坐标
+    const px = offsetX + 800 * fitScale * zoom;
+    const py = offsetY + 600 * fitScale * zoom;
+    await page.mouse.click(px, py);
+    await page.waitForSelector('.anno-card', { timeout: 5000 });
+
+    const hex = await page.inputValue('.anno-card .hex');
+    assert(hex === '#6E7F93', `打点取色 HEX 正确（${hex} = #6E7F93，3×3 均色）`);
+
+    // C 行：[色名段] · sRGB HEX [值]（视觉规范 2.0 · ZWORK-16；HEX 值在输入框，上一条已断言）
+    const cseg = await page.textContent('.anno-card .cseg');
+    assert(
+      cseg.includes('sRGB HEX') && cseg.includes('未命名色'),
+      `C 行「色名 · sRGB HEX · 值」并列（${cseg.trim().replace(/\s+/g, ' ')}）`,
+    );
+
+    await page.waitForTimeout(300);
+    const focused = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el ? `${el.tagName}.${el.className}` : 'none';
+    });
+    assert(focused.includes('field'), `标注卡自动聚焦「材料」输入框（activeElement=${focused}）`);
+
+    const numText = await page.textContent('.anno-card .num');
+    assert(numText.includes('#'), `标注卡弹出（拖拽条编号 ${numText.trim()}）`);
+
+    const canvasOk = await page.evaluate(() => {
+      const c = document.querySelector('.stage-canvas');
+      return c instanceof HTMLCanvasElement && c.width > 0;
+    });
+    assert(canvasOk, '场景画布已渲染（产品图 → 引线 → 卡片 → 锚点同源绘制）');
+
+    // 悬停留出放大镜后截图（含 引线/卡片/锚点/放大镜）
+    await page.mouse.move(px - 320, py + 200);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: join(outDir, 'selftest-app.png') });
+    console.log('[4/6] 打点取色 + 标注卡 + 折线引线 OK（截图 out/selftest-app.png）');
+
+    // 4b. 拖动卡片（标题栏）→ 引线跟随重算（像素校验引线已绘制）
+    const head = await page.locator('.anno-card-head').boundingBox();
+    await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(head.x + head.width / 2 - 410, head.y + head.height / 2 - 116, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    const leaderPixels = await page.evaluate(() => {
+      const c = document.querySelector('.stage-canvas');
+      const ctx = c.getContext('2d');
+      const { data } = ctx.getImageData(0, 0, c.width, c.height);
+      // 引线色 #1B2A16（默认近黑）或选中强调色 #C6F24E
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const near =
+          (Math.abs(data[i] - 27) < 28 && Math.abs(data[i + 1] - 42) < 28 && Math.abs(data[i + 2] - 22) < 28) ||
+          (Math.abs(data[i] - 198) < 28 && Math.abs(data[i + 1] - 242) < 28 && Math.abs(data[i + 2] - 78) < 28);
+        if (near) n++;
+      }
+      return n;
+    });
+    assert(leaderPixels > 20, `折线引线已绘制且拖卡后跟随重算（引线像素 ${leaderPixels}）`);
+    await page.mouse.move(px - 320, py + 200);
+    await page.screenshot({ path: join(outDir, 'selftest-drag.png') });
+
+    // 5. 导出 2x PNG
+    await page.click('.toolbar >> text=导出');
+    await page.waitForSelector('.modal');
+    // ZWORK-26 顺手修复：ZWORK-25 版式行插入后倍率 seg 位于第 3 行（第 2 行为版式 hint）
+    const scaleOn = await page.textContent('.modal .mb .row:nth-child(3) .seg .s.on');
+    assert(scaleOn.trim() === '2x', '导出弹窗默认倍率 2x');
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 15000 }),
+      page.click('.modal .mf .btn.primary'),
+    ]);
+    const exportPath = join(outDir, 'export-2x.png');
+    await download.saveAs(exportPath);
+    const size = pngSize(exportPath);
+    const expW = Math.round(sceneW * 2);
+    const expH = Math.round(sceneH * 2);
+    assert(
+      size.width === expW && size.height === expH,
+      `导出 2x PNG 分辨率 = 画布显示尺寸 × 2（${size.width}×${size.height}，期望 ${expW}×${expH}）`,
+    );
+    await page.waitForSelector('.toast');
+    const toast = await page.textContent('.toast');
+    assert(toast.includes('导出成功'), `导出成功 toast（${toast.trim()}）`);
+    await page.screenshot({ path: join(outDir, 'selftest-export.png') });
+    console.log(`[5/6] 导出成品 OK：out/export-2x.png（${size.width}×${size.height}）`);
+
+    // 6. 快捷键抽样：Esc 逐级退出（卡片编辑收起 → 退出打点模式）
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    const toolAfter = await page.textContent('.toolbar .btn.on');
+    assert(toolAfter.includes('选择'), 'Esc 逐级退出：收起卡片编辑 → 退出打点模式');
+    console.log('[6/6] 快捷键 Esc OK');
+
+    console.log('\n自测全部通过 ✅');
+  } finally {
+    if (browser) await browser.close();
+    dev.kill();
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

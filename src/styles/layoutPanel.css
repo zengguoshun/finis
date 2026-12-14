@@ -1,0 +1,195 @@
+/* 版式面板（Phase 4 D · ref-12 MULTI RATIO）——视觉按毛桃基准 2.0：
+   荧光黄绿 #C6F24E 唯一强调色、白卡片＋细灰线框、MiSans 中文＋mono 数值；
+   变量自包含（--lp-*），不依赖 tokens.css（与 colorLibrary.css 同约定）。 */
+
+.lp {
+  --lp-lime: #c6f24e;
+  --lp-lime-weak: #f2fbd9;
+  --lp-ink: #1b2a16;
+  --lp-ink2: #5a6270;
+  --lp-ink3: #9aa1ac;
+  --lp-line: #e5e5e5;
+  --lp-card: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 12px;
+  font-family: 'MiSans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: var(--lp-ink);
+}
+
+.lp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lp-sub {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--lp-ink2);
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+}
+
+/* 画布版式比例：3 列九宫格（自适应 / A0 / A3 / A4 / 16:9 / 1:1） */
+.lp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.lp-pill {
+  height: 34px;
+  border: 1px solid var(--lp-line);
+  border-radius: 8px;
+  background: var(--lp-card);
+  color: var(--lp-ink);
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.lp-pill:hover {
+  border-color: var(--lp-ink3);
+}
+
+.lp-pill.on {
+  border-color: var(--lp-ink);
+  background: var(--lp-lime);
+  color: var(--lp-ink);
+}
+
+/* 方向：横向 / 纵向 二段 */
+.lp-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.lp-seg-btn {
+  height: 34px;
+  border: 1px solid var(--lp-line);
+  border-radius: 8px;
+  background: var(--lp-card);
+  color: var(--lp-ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.lp-seg-btn:hover:not(:disabled) {
+  border-color: var(--lp-ink3);
+}
+
+.lp-seg-btn.on {
+  border-color: var(--lp-ink);
+  background: var(--lp-lime-weak);
+}
+
+.lp-seg-btn:disabled {
+  color: var(--lp-ink3);
+  cursor: not-allowed;
+}
+
+/* 导出 DPI 行（ref-12：标签左、数值右，荧光绿值）＋滑杆＋试数 */
+.lp-dpi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--lp-line);
+  border-radius: 8px;
+  background: var(--lp-card);
+}
+
+.lp-dpi.off {
+  opacity: 0.55;
+}
+
+.lp-dpi-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lp-dpi-label {
+  font-size: 12px;
+  color: var(--lp-ink2);
+}
+
+.lp-dpi-value {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--lp-ink);
+  background: var(--lp-lime);
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.lp-range {
+  width: 100%;
+  accent-color: var(--lp-lime);
+}
+
+.lp-dpi-inputs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lp-num {
+  width: 72px;
+  height: 28px;
+  border: 1px solid var(--lp-line);
+  border-radius: 6px;
+  padding: 0 8px;
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 12px;
+  color: var(--lp-ink);
+  background: var(--lp-card);
+}
+
+.lp-num:focus {
+  outline: none;
+  border-color: var(--lp-ink);
+}
+
+.lp-dpi-unit {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--lp-ink3);
+}
+
+/* 导出尺寸预览 */
+.lp-size {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--lp-ink);
+  padding: 8px 12px;
+  border: 1px solid var(--lp-line);
+  border-radius: 8px;
+  background: var(--lp-card);
+}
+
+.lp-hint {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--lp-ink3);
+}
+
+.lp-warn {
+  font-size: 11px;
+  line-height: 1.6;
+  color: #8a4b00;
+  background: #fff4e0;
+  border: 1px solid #f0d9ac;
+  border-radius: 6px;
+  padding: 6px 8px;
+}

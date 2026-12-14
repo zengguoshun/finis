@@ -1,0 +1,39 @@
+{
+  "name": "finis",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "selftest": "node scripts/selftest.mjs",
+    "selftest:clown": "node scripts/selftest-clown.mjs",
+    "selftest:viewport": "node scripts/selftest-viewport.mjs",
+    "selftest:export": "node scripts/selftest-export.mjs",
+    "selftest:layout": "node scripts/selftest-layout.mjs",
+    "selftest:tidy": "node scripts/selftest-tidy.mjs",
+    "selftest:expand": "node scripts/selftest-expand.mjs",
+    "selftest:suggest": "node scripts/selftest-suggest.mjs",
+    "selftest:colorpick": "node scripts/selftest-colorpick.mjs",
+    "selftest:summary": "node scripts/selftest-summary.mjs",
+    "selftest:multiview": "node scripts/selftest-multiview.mjs",
+    "selftest:book": "node scripts/selftest-book.mjs",
+    "selftest:integration": "node scripts/selftest-integration.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright-core": "^1.49.0",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8"
+  }
+}

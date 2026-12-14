@@ -1,0 +1,7 @@
+# 依赖与构建产物（可再生）不入仓；out/ 与 test-verify/ 的截图/报告作为既有成果全量入仓保真
+node_modules/
+dist/
+.multica/
+.opencode/
+attachments/
+out/demo-frames-seq/

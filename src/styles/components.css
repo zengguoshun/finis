@@ -1,0 +1,666 @@
+/* 组件样式 —— 规格取自交互稿 v1.1 */
+
+.app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ===== 工作区：画布舞台 ＋ 右侧停靠面板（不重叠画布） ===== */
+.work {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+.work .stage {
+  min-width: 0;
+}
+
+/* ===== 工具栏（56px） ===== */
+.toolbar {
+  height: var(--toolbar-h);
+  flex: none;
+  /* 毛桃基准：顶部栏暖白面板 */
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+}
+.toolbar .logo {
+  font-weight: 600;
+  font-size: 15px;
+  margin-right: var(--space-1);
+}
+.toolbar .spacer {
+  flex: 1;
+}
+.toolbar .zoom {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 3px 8px;
+  min-width: 52px;
+  text-align: center;
+}
+
+/* ===== 画布舞台 ===== */
+.stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(228, 231, 236, 0.5) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(228, 231, 236, 0.5) 1px, transparent 1px),
+    #fafbfc;
+  background-size: 24px 24px;
+}
+.stage-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* ===== 画布缩放控件（Phase 2 A · 毛桃基准：白胶囊细线框＋荧光黄绿强调） ===== */
+.zoom-ctrl {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--sh-card);
+  z-index: 25;
+  user-select: none;
+}
+.zoom-ctrl .zc-btn {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-1);
+  font-size: 13px;
+  line-height: 1;
+  transition: background 0.15s;
+}
+.zoom-ctrl .zc-btn:hover {
+  background: var(--bg);
+}
+.zoom-ctrl .zc-btn:active {
+  background: var(--lime);
+}
+.zoom-ctrl .zc-btn.fit {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* ===== 拖拽导入区（520×260px） ===== */
+.drop {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  width: 520px;
+  height: 260px;
+  border: 2px dashed var(--primary);
+  border-radius: var(--r-lg);
+  background: var(--primary-weak);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.drop.over {
+  border-style: solid;
+}
+.drop .ic {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+.drop .t1 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-1);
+}
+.drop .t2 {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.drop .progress {
+  width: 320px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--white);
+  overflow: hidden;
+}
+.drop .progress .bar {
+  height: 100%;
+  background: var(--primary);
+  transition: width 0.15s;
+}
+
+/* ===== 放大镜（72×72px，3.5×） ===== */
+.loupe-wrap {
+  position: absolute;
+  pointer-events: none;
+  z-index: 30;
+}
+.loupe-canvas {
+  border-radius: 50%;
+  border: 3px solid var(--white);
+  box-shadow: var(--sh-pop);
+  display: block;
+}
+.loupe-cross {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  /* 视觉规范 2.0：深绿黑十字 + 白色外圈（任意底图可读） */
+  border: 1.5px solid var(--lime-ink);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9);
+}
+.loupe-tag {
+  position: absolute;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  background: rgba(26, 29, 33, 0.88);
+  color: #fff;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+.loupe-badge {
+  /* ref-14「3.5× HD」：圆底缘深色胶囊＋荧光绿字 */
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  transform: translateX(-50%);
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(26, 29, 33, 0.88);
+  color: var(--lime);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+/* ===== 视图切换条（Phase 4 B · 毛桃基准：白胶囊细线框＋荧光黄绿激活） ===== */
+.view-bar {
+  position: absolute;
+  left: var(--space-4);
+  top: var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  z-index: 25;
+  user-select: none;
+}
+.view-tab {
+  height: 28px;
+  min-width: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  box-shadow: var(--sh-card);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.view-tab:hover {
+  background: var(--bg);
+}
+.view-tab.active {
+  background: var(--lime);
+  border-color: var(--lime-ink);
+  color: var(--lime-ink);
+  font-weight: 600;
+}
+.view-tab.add {
+  color: var(--ink-2);
+  font-family: var(--font-stack);
+}
+.view-next-chip {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(26, 29, 33, 0.88);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* ===== 跨视图定位浮层（Phase 4 B · ref-14「#N · X%/Y%」胶囊） ===== */
+.locate-chip {
+  position: absolute;
+  z-index: 27;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  box-shadow: var(--sh-card);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-1);
+  white-space: nowrap;
+  user-select: none;
+}
+button.locate-chip {
+  cursor: pointer;
+}
+button.locate-chip:hover {
+  background: var(--lime);
+  border-color: var(--lime-ink);
+  color: var(--lime-ink);
+}
+.locate-chip.live {
+  background: rgba(26, 29, 33, 0.88);
+  border-color: transparent;
+  color: #fff;
+  pointer-events: none;
+}
+.locate-chip .lc-view {
+  /* 视图标记：荧光绿底小胶囊 */
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--lime-ink);
+  font-weight: 600;
+}
+.locate-chip .lc-num {
+  font-weight: 600;
+}
+.locate-chip .lc-xy {
+  color: var(--ink-2);
+}
+.locate-chip.live .lc-view {
+  color: var(--lime-ink);
+}
+.locate-chip.live .lc-xy,
+.locate-chip.live .lc-hex {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* ===== 框选取色选区（ZWORK-16） ===== */
+.pick-box {
+  position: absolute;
+  border: 1px dashed var(--lime-ink);
+  background: rgba(198, 242, 78, 0.15);
+  z-index: 24;
+  pointer-events: none;
+}
+
+/* ===== 标注卡（HTML 覆盖层） ===== */
+.anno-card {
+  position: absolute;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-card);
+  z-index: 20;
+  font-size: 12px;
+}
+.anno-card.preview {
+  pointer-events: none;
+  opacity: 0.96;
+  z-index: 15;
+}
+.anno-card-head {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  cursor: move;
+  user-select: none;
+}
+.anno-card-head .num {
+  /* 28px 拖拽条：左 #n（mono 11px） */
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.anno-card-head .view-tag {
+  /* 视图属性（Phase 4 B）：所属视图标记小胶囊 */
+  margin-left: 6px;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--accent-weak);
+  color: var(--lime-ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.anno-card-head .head-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.anno-card-head .dot {
+  /* 右上角色点（8 行映射 #2）：⌀12px＝部件颜色 */
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  flex: none;
+}
+.anno-card-head .x {
+  border: none;
+  background: none;
+  color: var(--ink-3);
+  font-size: 14px;
+  line-height: 1;
+  padding: 4px;
+}
+.anno-card-head .x:hover {
+  color: var(--ink-1);
+}
+.anno-card-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.anno-card-body .row {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+.anno-card-body .pfx {
+  /* 字段前缀 C:/M:/F:/N:（8 行映射 #4–#7）：粗体深绿黑 */
+  width: 24px;
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lime-ink);
+}
+.anno-card-body .cseg {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.anno-card-body .cname {
+  font-size: 12px;
+  color: var(--ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.anno-card-body .cname.ph {
+  color: var(--ink-3);
+}
+.anno-card-body .csep {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.anno-card .field {
+  /* 毛桃基准：字段行净面文本感（悬停/聚焦给轻反馈） */
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  padding: 0 6px;
+}
+.anno-card .field:hover {
+  background: var(--bg);
+}
+.anno-card .field:focus {
+  background: var(--white);
+  border-color: var(--lime-ink);
+  box-shadow: 0 0 0 3px rgba(198, 242, 78, 0.35);
+}
+.anno-card .field.plain {
+  flex: 1;
+  min-width: 0;
+}
+.anno-card .field.hex {
+  flex: none;
+  width: 86px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+.anno-card .field.hex.bad {
+  /* HEX 手改实时校验：非法中间态红框；blur 回滚＋toast（拍板 D4-A） */
+  border-color: var(--err);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+.anno-card-foot {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+}
+
+/* ===== 导出弹窗（480px 模态） ===== */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 24, 40, 0.45);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal {
+  width: 480px;
+  background: #fff;
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-pop);
+  overflow: hidden;
+}
+.modal .mh {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  font-size: 15px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+.modal .mb {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.modal .row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+}
+.modal .lb {
+  width: 56px;
+  font-size: 12px;
+  color: var(--ink-2);
+  flex: none;
+}
+.modal .hint {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.modal .seg {
+  display: flex;
+  gap: var(--space-2);
+}
+.modal .seg .s {
+  height: 32px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.modal .seg .s.on {
+  /* 毛桃基准：激活/选中态 = 荧光黄绿底 + 深绿黑字（就地切换，docs/design-reference/README.md） */
+  border-color: var(--lime);
+  background: var(--lime);
+  color: var(--lime-ink);
+  font-weight: 600;
+}
+.modal .seg .s.disabled {
+  opacity: 0.45;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+.modal .checks {
+  display: flex;
+  gap: var(--space-4);
+}
+.modal .chk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-1);
+  cursor: pointer;
+}
+.modal .chk .box {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--lime-ink);
+  background: var(--white);
+  color: var(--lime-ink);
+  font-size: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal .chk .box.on {
+  background: var(--lime);
+  border-color: var(--lime);
+}
+.modal .mf {
+  height: 60px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0 20px;
+}
+/* 毛桃基准：实心主按钮 = 深绿黑底白字；文件名 mono（就地切换） */
+.modal .mf .btn.primary {
+  background: var(--lime-ink);
+  border-color: var(--lime-ink);
+  color: var(--white);
+}
+.modal .mf .btn.primary:hover {
+  background: #24381c;
+  border-color: #24381c;
+}
+.modal .field {
+  font-family: var(--font-mono);
+}
+
+/* ===== Toast ===== */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  height: 40px;
+  padding: 0 18px;
+  background: rgba(26, 29, 33, 0.92);
+  color: #fff;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  z-index: 200;
+}
+.toast .toast-ic {
+  font-weight: 600;
+}
+.toast.ok .toast-ic {
+  color: #4ade80;
+}
+.toast.err .toast-ic {
+  color: #f87171;
+}
+
+/* ===== 锚点锁定状态胶囊（Phase 2 D · 毛桃基准：白胶囊细线框＋荧光黄绿强调） ===== */
+.lock-chip {
+  position: absolute;
+  z-index: 26;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
+  font-family: var(--font-stack);
+  font-size: 12px;
+  color: var(--ink-1);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+.lock-chip:hover {
+  background: var(--lime);
+  border-color: var(--lime-ink);
+  color: var(--lime-ink);
+}
+.lock-chip.away-left {
+  /* 卡片在锚点右侧时向左让位（ZWORK-16：不遮挡标注卡 C 行）；
+     定位由 left/right 显式钳制（Phase 3：不裁剪），不再用 transform 平移 */
+}

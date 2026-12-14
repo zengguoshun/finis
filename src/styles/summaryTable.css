@@ -1,0 +1,307 @@
+/* CMF 规格汇总表（Phase 4 A · ZWORK-22）—— 视觉按毛桃基准（荧光绿 #C6F24E 唯一强调色、
+   白纸面细线框、MiSans＋mono），版式数值与 src/core/summaryTable.ts 常量一一对应。 */
+
+/* ===== 右侧停靠面板 ===== */
+.sm-panel {
+  flex: none;
+  width: 560px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-left: 1px solid var(--line);
+}
+.sm-head {
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.sm-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-1);
+  white-space: nowrap;
+}
+.sm-dot-head {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--lime);
+}
+.sm-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.sm-hint {
+  flex: 1;
+  font-size: 11px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sm-close {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sm-close:hover {
+  background: var(--line);
+}
+
+/* ===== 分页纸面 ===== */
+.sm-pages {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4) 20px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: center;
+}
+.sm-empty {
+  margin-top: 48px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.sm-page {
+  box-sizing: border-box;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  flex: none;
+}
+.sm-page-title {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-1);
+}
+.sm-page-foot {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  border-top: 1px dashed var(--line);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+/* ===== 表格 ===== */
+.sm-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.sm-table th {
+  height: 36px;
+  padding: 0 8px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.sm-table td {
+  height: 40px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--ink-1);
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sm-table tr:last-child td {
+  border-bottom: none;
+}
+.sm-row {
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.sm-row:hover {
+  background: var(--accent-weak);
+}
+/* ID 关联高亮（点标注高亮行）：荧光绿弱底＋左侧强调条 */
+.sm-row.active {
+  background: var(--accent-weak);
+}
+.sm-row.active td:first-child {
+  box-shadow: inset 3px 0 0 var(--lime);
+}
+.sm-idx {
+  font-family: var(--font-mono);
+  color: var(--ink-2);
+}
+.sm-part {
+  font-weight: 600;
+}
+.sm-text {
+  color: var(--ink-1);
+}
+.sm-view {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.sm-view-chip {
+  /* 跨视图定位浮层入口（Phase 4 B）：#N · X%/Y% 提示，点击跳转对应视图与锚点 */
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--accent-weak);
+  color: var(--lime-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.sm-view-chip:hover {
+  background: var(--lime);
+  border-color: var(--lime-ink);
+}
+
+/* 颜色列：色点＋色名＋HEX（与卡片 C 行同口径） */
+.sm-color {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sm-swatch {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+.sm-color-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.sm-cname {
+  font-size: 10px;
+  color: var(--ink-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sm-chex {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-1);
+}
+
+/* ===== 右键菜单（删除 / 收回数据库 / 快速定位标签） ===== */
+.sm-menu {
+  position: fixed;
+  z-index: 300;
+  width: 168px;
+  padding: var(--space-1);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-pop);
+  display: flex;
+  flex-direction: column;
+}
+.sm-menu-item {
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+  color: var(--ink-1);
+  cursor: pointer;
+}
+.sm-menu-item:hover {
+  background: var(--accent-weak);
+}
+.sm-menu-item.danger {
+  color: var(--err);
+}
+
+/* ===== 属性编辑弹窗（复用 .modal 框架） ===== */
+.sm-props .mh {
+  gap: var(--space-2);
+}
+.sm-id-badge {
+  margin-left: var(--space-2);
+  padding: 2px 8px;
+  border: 1px solid var(--lime);
+  border-radius: 999px;
+  background: var(--accent-weak);
+  color: var(--lime-ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+}
+.sm-props .mh .sm-close {
+  margin-left: auto;
+}
+.sm-props .row .sm-swatch {
+  width: 14px;
+  height: 14px;
+}
+.sm-props .field {
+  flex: 1;
+  min-width: 0;
+}
+.sm-props .field.hex {
+  flex: none;
+  width: 96px;
+}
+.sm-props .field.bad {
+  border-color: var(--err);
+}
+.sm-cname-inline {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--ink-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sm-cname-inline.ph {
+  color: var(--ink-3);
+}
+.sm-props .hint.ellipsis {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
