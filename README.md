@@ -1,4 +1,4 @@
-﻿# Finis · CMF 标注（参考 CMF-FLOW 3.8）
+﻿# Finis · CMF 标注
 
 Finis 主链路：产品图点击打点 → 弹出 CMF 标注卡（自动取色 sRGB HEX）→ 折线引线 → 导出 PNG 成品。
 
