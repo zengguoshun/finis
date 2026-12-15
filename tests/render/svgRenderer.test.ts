@@ -51,7 +51,7 @@ describe('内容勾选（取消勾选项不出现在成品里）', () => {
 
   it('引线：勾选画折线+端点圆点，取消则不出现', () => {
     const on = buildSceneSvg(sceneOf([ann()]), ALL, HREF);
-    expect(on).toContain('<path d="M 100 100 L 124 100 L 140 184"');
+    expect(on).toContain('<path d="M 100 100 L 124 100 L 140 204"');
     expect(on).toContain('stroke="#1B2A16" stroke-width="1"');
     expect(on).toContain('<circle cx="100" cy="100" r="3"');
     const off = buildSceneSvg(sceneOf([ann()]), { ...ALL, leaders: false }, HREF);
@@ -60,10 +60,10 @@ describe('内容勾选（取消勾选项不出现在成品里）', () => {
   });
 
   it('排版模式引线为斜角口径：SVG path 含斜线段（ZWORK-27 水平段＋斜线）', () => {
-    // layoutMode 存在 → buildAlignedLeader：[锚点(100,100) → 转折(116,184) → 圆徽(140,184)]
-    // 首段 dx=16、dy=84（斜线），次段 dy=0（水平段）
+    // layoutMode 存在 → buildAlignedLeader：[锚点(100,100) → 转折(116,204) → 圆徽(140,204)]
+    // 首段 dx=16、dy=104（斜线），次段 dy=0（水平段）；204 = 卡顶 60 + CARD_H/2（ZWORK-34 卡高 288）
     const svg = buildSceneSvg({ ...sceneOf([ann()]), layoutMode: 'dual' }, ALL, HREF);
-    expect(svg).toContain('<path d="M 100 100 L 116 184 L 140 184"');
+    expect(svg).toContain('<path d="M 100 100 L 116 204 L 140 204"');
   });
 
   it('标注卡：勾选画卡片与字段文本，取消则不出现（锚点仍随标注绘制，与画布一致）', () => {
@@ -84,10 +84,12 @@ describe('SVG 文本可选中/可编辑（<text> 元素）', () => {
   it('标题、字段、数值均为 <text> 元素', () => {
     for (const t of [
       '#1',
+      'P:',
       'C:',
       'M:',
       'F:',
       'N:',
+      '点击输入部件名称',
       '未命名色',
       ' · sRGB HEX ',
       '铝合金 ADC12',
@@ -99,6 +101,26 @@ describe('SVG 文本可选中/可编辑（<text> 元素）', () => {
     ]) {
       expect(svg).toMatch(new RegExp(`<text[^>]*>${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</text>`));
     }
+  });
+
+  it('部件名称行（ZWORK-34 ①）：P 行显示 partName，缺省落占位（旧数据兼容）', () => {
+    const named = buildSceneSvg(sceneOf([ann({ partName: '中框' })]), ALL, null);
+    expect(named).toContain('>中框</text>');
+    expect(named).toContain('>P:</text>');
+    const empty = buildSceneSvg(sceneOf([ann()]), ALL, null);
+    expect(empty).toContain('>点击输入部件名称</text>');
+  });
+
+  it('产品图矩形（ZWORK-34）：<image> 落 imageRect，缺省全幅（旧口径恒等）', () => {
+    const shifted = buildSceneSvg(
+      { ...sceneOf([ann()]), imageRect: { x: 360, y: 0, w: 800, h: 600 } },
+      ALL,
+      HREF,
+    );
+    expect(shifted).toContain('<image href="data:image/png;base64,AAAA" x="360" y="0" width="800" height="600"');
+    expect(buildSceneSvg(sceneOf([ann()]), ALL, HREF)).toContain(
+      '<image href="data:image/png;base64,AAAA" x="0" y="0" width="800" height="600"',
+    );
   });
 
   it('卡片为矢量图形（rect/circle）而非整幅位图', () => {

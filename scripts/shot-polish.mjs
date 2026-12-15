@@ -1,7 +1,9 @@
 /**
  * ZWORK-35 UI 细节修润：逐区域对比截图（工具栏 / 右面板 / 标注卡 / 弹窗 / 汇总表）
- * 运行：node scripts/shot-polish.mjs before|after
- * 产物：out/zz35/<tag>/01-toolbar.png … 07-summary.png（元素截图）＋ 00-overview.png（整窗）
+ * 运行：node scripts/shot-polish.mjs before|after [baseURL]
+ *  - 默认：自动起本地 dev server（before/after 同框对比）
+ *  - 传 baseURL：不起服务，直接截线上站点（线上复核）
+ * 产物：out/zz35/<tag>/01-toolbar.png … 07-props-modal.png（元素截图）＋ 00-overview.png（整窗）
  * 口径：稳态截图（等待过渡结束再截），fixture 与交互步骤固定，前后两轮逐张同框对比。
  */
 import { spawn } from 'node:child_process';
@@ -13,12 +15,13 @@ import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const tag = process.argv[2] === 'after' ? 'after' : 'before';
+const tag = process.argv[2] === 'after' ? 'after' : process.argv[2] === 'online' ? 'online' : 'before';
+const remote = process.argv[3] || null;
 const outDir = join(root, 'out', 'zz35', tag);
 mkdirSync(outDir, { recursive: true });
 
 const PORT = 5199;
-const URL = `http://localhost:${PORT}`;
+const URL = remote || `http://localhost:${PORT}`;
 
 async function waitForServer(url, timeoutMs = 30000) {
   const start = Date.now();
@@ -37,14 +40,16 @@ async function waitForServer(url, timeoutMs = 30000) {
 async function main() {
   const imgPath = join(root, 'out', 'zz35-sample.png');
   makeTestImage(imgPath);
-  const dev = spawn(
-    process.execPath,
-    [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(PORT), '--strictPort'],
-    { cwd: root, stdio: 'ignore' },
-  );
+  const dev = remote
+    ? null
+    : spawn(
+        process.execPath,
+        [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(PORT), '--strictPort'],
+        { cwd: root, stdio: 'ignore' },
+      );
   let browser;
   try {
-    await waitForServer(URL);
+    if (dev) await waitForServer(URL);
     browser = await chromium.launch({ channel: 'msedge', headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
@@ -115,7 +120,7 @@ async function main() {
     console.log(`截图完成：out/zz35/${tag}/`);
   } finally {
     if (browser) await browser.close().catch(() => {});
-    dev.kill();
+    dev?.kill();
   }
 }
 

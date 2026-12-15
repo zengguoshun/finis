@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { CARD_FOOT_H, CARD_HEAD_H, CARD_W } from '../core/constants';
 import { hexToRgb, parseHexInput } from '../core/color';
 import { screenDeltaToScene } from '../core/viewport';
-import { colorLabelText, CNAME_PLACEHOLDER, DOT_D } from '../render/cardRenderer';
+import { CNAME_PLACEHOLDER, DOT_D } from '../render/cardRenderer';
 import type { Annotation, Pt } from '../types/annotation';
 import { useAppDispatch } from '../state/store';
 
@@ -85,8 +85,6 @@ export default function AnnotationCard({ annotation, x, y, scale, mode }: Props)
 
   const displayHex = hexDraft ?? annotation.color.hex;
   const draftInvalid = hexDraft !== null && !parseHexInput(hexDraft).valid;
-  const nameSeg = colorLabelText(annotation);
-  const isPlaceholder = nameSeg === CNAME_PLACEHOLDER;
 
   return (
     <div
@@ -122,10 +120,31 @@ export default function AnnotationCard({ annotation, x, y, scale, mode }: Props)
       </div>
 
       <div className="anno-card-body">
+        {/* 部件名称行（ZWORK-34 ①）：卡片首输入行，与汇总表「部件名称」列 / 导出双向同步 */}
+        <div className="row">
+          <div className="pfx">P:</div>
+          <input
+            className="field plain"
+            placeholder="点击输入部件名称"
+            value={annotation.partName ?? ''}
+            onChange={(e) => update({ partName: e.target.value })}
+            readOnly={mode === 'preview'}
+          />
+        </div>
+
         <div className="row">
           <div className="pfx">C:</div>
           <div className="cseg">
-            <span className={`cname ${isPlaceholder ? 'ph' : ''}`}>{nameSeg}</span>
+            {/* 荐色色号（保留溯源，拍板 C4 推荐值）：色名可改，色号 / HEX 不动 */}
+            {annotation.colorCode && <span className="csep">{annotation.colorCode} ·</span>}
+            {/* 颜色名可编辑（ZWORK-34 ②）：无边框输入、聚焦显框；展示段与导出走 colorLabelText */}
+            <input
+              className="field plain"
+              placeholder={CNAME_PLACEHOLDER}
+              value={annotation.colorName ?? ''}
+              onChange={(e) => update({ colorName: e.target.value || undefined })}
+              readOnly={mode === 'preview'}
+            />
             <span className="csep">· sRGB HEX</span>
             <input
               className={`field hex ${draftInvalid ? 'bad' : ''}`}

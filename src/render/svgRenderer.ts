@@ -18,7 +18,7 @@ import {
   LEADER_W,
 } from '../core/constants';
 import { buildAlignedLeader } from '../core/autoLayout';
-import { buildLeader } from '../core/geometry';
+import { buildLeader, imageRectOf } from '../core/geometry';
 import type { PageFrame } from '../core/layoutCanvas';
 import type { SceneSize } from '../core/exportBase';
 import {
@@ -40,6 +40,8 @@ import {
 export interface SvgScene {
   width: number;
   height: number;
+  /** 产品图矩形（ZWORK-34）：缺省 = 全幅（旧口径恒等） */
+  imageRect?: { x: number; y: number; w: number; h: number };
   annotations: Annotation[];
   /** 排版模式（引线对齐折线；缺省 = 拍板②折线） */
   layoutMode?: LayoutMode;
@@ -268,16 +270,30 @@ function cardEl(a: Annotation): string {
     }),
   );
 
-  // 字段四行（C/M/F/N 1:1 映射，拍板③）
+  // 字段五行（部件名称 P ＋ C/M/F/N，ZWORK-34 ① 部件名称行，与 cardRenderer.drawCard 镜像）
   const bodyTop = y + CARD_HEAD_H + CARD_BODY_PAD;
   const prefixX = x + 12;
   const contentX = x + 12 + FIELD_PREFIX_W;
   const contentW = CARD_W - 12 - 12 - FIELD_PREFIX_W;
   const rowY = (i: number) => bodyTop + i * (CARD_ROW_H + CARD_ROW_GAP) + 16;
 
+  // P 行：部件名称（前缀 P:，占位「点击输入部件名称」）
+  parts.push(
+    textEl('P:', { x: prefixX, y: rowY(0), size: 13, fill: COLOR.limeInk, weight: 600 }),
+  );
+  const partFont = `400 12px ${FONT_STACK}`;
+  parts.push(
+    textEl(fitText(a.partName || '点击输入部件名称', contentW, partFont), {
+      x: contentX,
+      y: rowY(0),
+      size: 12,
+      fill: a.partName ? COLOR.ink1 : COLOR.ink3,
+    }),
+  );
+
   // C 行：[色名段] · sRGB HEX [值]
   parts.push(
-    textEl('C:', { x: prefixX, y: rowY(0), size: 13, fill: COLOR.limeInk, weight: 600 }),
+    textEl('C:', { x: prefixX, y: rowY(1), size: 13, fill: COLOR.limeInk, weight: 600 }),
   );
   const nameSeg = colorLabelText(a);
   const isPlaceholder = nameSeg === CNAME_PLACEHOLDER;
@@ -292,18 +308,18 @@ function cardEl(a: Annotation): string {
   parts.push(
     textEl(nameText, {
       x: contentX,
-      y: rowY(0),
+      y: rowY(1),
       size: 12,
       fill: isPlaceholder ? COLOR.ink3 : COLOR.ink1,
     }),
   );
   parts.push(
-    textEl(sep, { x: contentX + nameW, y: rowY(0), size: 11, fill: COLOR.ink2, mono: true }),
+    textEl(sep, { x: contentX + nameW, y: rowY(1), size: 11, fill: COLOR.ink2, mono: true }),
   );
   parts.push(
     textEl(a.color.hex, {
       x: contentX + nameW + sepW,
-      y: rowY(0),
+      y: rowY(1),
       size: 12,
       fill: COLOR.ink1,
       weight: 500,
@@ -321,7 +337,7 @@ function cardEl(a: Annotation): string {
     parts.push(
       textEl(`${letter}:`, {
         x: prefixX,
-        y: rowY(i + 1),
+        y: rowY(i + 2),
         size: 13,
         fill: COLOR.limeInk,
         weight: 600,
@@ -331,7 +347,7 @@ function cardEl(a: Annotation): string {
     parts.push(
       textEl(fitText(value || ph, contentW, font), {
         x: contentX,
-        y: rowY(i + 1),
+        y: rowY(i + 2),
         size: 12,
         fill: value ? COLOR.ink1 : COLOR.ink3,
       }),
@@ -434,8 +450,10 @@ export function buildSceneSvg(
   }
 
   if (include.image && imageHref) {
+    // 产品图矩形（ZWORK-34）：工作画布＝导出范围，产品图不再恒等于全幅
+    const img = imageRectOf(scene);
     parts.push(
-      `<image href="${esc(imageHref)}" x="0" y="0" width="${num(scene.width)}" height="${num(scene.height)}" preserveAspectRatio="none"/>`,
+      `<image href="${esc(imageHref)}" x="${num(img.x)}" y="${num(img.y)}" width="${num(img.w)}" height="${num(img.h)}" preserveAspectRatio="none"/>`,
     );
   }
 

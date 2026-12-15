@@ -59,24 +59,30 @@ export function encodePngRGB(width, height, pixel) {
   ]);
 }
 
-/** 生成产品图 fixture；返回文件路径 */
-export function makeTestImage(outPath) {
-  const W = 1600;
-  const H = 1200;
+/** 生成产品图 fixture；返回文件路径（可选尺寸：宽/窄/高图三场景自测用，缺省 1600×1200） */
+export function makeTestImage(outPath, width = 1600, height = 1200) {
+  const W = width;
+  const H = height;
   const raw = Buffer.alloc(H * (1 + W * 3));
   const bg = [0xdd, 0xe3, 0xea]; // #DDE3EA
   const obj = [0x6e, 0x7f, 0x93]; // #6E7F93
   const band = [0xc6, 0xcf, 0xd9]; // #C6CFD9 分界条纹，验证取色邻域
+
+  // 中央产品色块（缺省 700×420，中心 800,600）：随图幅等比，自测点击其中心
+  const bx0 = Math.round((450 * W) / 1600);
+  const bx1 = Math.round((1150 * W) / 1600);
+  const by0 = Math.round((390 * H) / 1200);
+  const by1 = Math.round((810 * H) / 1200);
+  const bandH = Math.round((60 * H) / 1200);
 
   for (let y = 0; y < H; y++) {
     const rowStart = y * (1 + W * 3);
     raw[rowStart] = 0; // filter: None
     for (let x = 0; x < W; x++) {
       let c = bg;
-      // 中央产品色块 700×420（中心 800,600），自测点击其中心
-      if (x >= 450 && x < 1150 && y >= 390 && y < 810) c = obj;
+      if (x >= bx0 && x < bx1 && y >= by0 && y < by1) c = obj;
       // 顶部装饰条（验证取色不越界）
-      else if (y < 60) c = band;
+      else if (y < bandH) c = band;
       const i = rowStart + 1 + x * 3;
       raw[i] = c[0];
       raw[i + 1] = c[1];

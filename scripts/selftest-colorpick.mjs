@@ -13,14 +13,12 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
+import { makeMapper } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
 mkdirSync(outDir, { recursive: true });
 
-const TOOLBAR_H = 56;
-const NAT_W = 1600;
-const NAT_H = 1200;
 const PORT = 5173;
 const URL = `http://localhost:${PORT}`;
 
@@ -63,22 +61,17 @@ async function main() {
     await page.setInputFiles('input[type=file]', imgPath);
     await page.waitForSelector('.drop', { state: 'detached', timeout: 10000 });
 
-    // 场景坐标 → 屏幕坐标（与 selftest.mjs 同一换算）
-    const fitScale = Math.min(1440 / NAT_W, (900 - TOOLBAR_H) / NAT_H, 1);
-    const sceneW = NAT_W * fitScale;
-    const sceneH = NAT_H * fitScale;
-    // 居中口径按 .stage 实测（Phase 3 集成：右侧停靠面板后舞台宽 ≠ 窗口宽）
-    const stageBox = await page.locator('.stage').boundingBox();
-    const offsetX = stageBox.x + (stageBox.width - sceneW) / 2;
-    const offsetY = stageBox.y + (stageBox.height - sceneH) / 2;
-    const toScreen = (nx, ny) => ({ x: offsetX + nx * fitScale, y: offsetY + ny * fitScale });
-    const block = toScreen(800, 600); // 产品色块 #6E7F93 中心
-    const bg = toScreen(150, 950); // 背景 #DDE3EA
+    // 场景坐标 → 屏幕坐标（ZWORK-34：打点即入列会按需扩展画布并自动「适应窗口」，
+    // zoom/pan/原点随每次建标变化——坐标改用实时映射，每次点击/拖动前现算，
+    // 见 scripts/lib/live-screen.mjs）
+    const { toScreen } = makeMapper(page);
 
     // ===== 2. 吸管：编辑中卡片 → 单击取色写入 C 行 =====
-    await page.mouse.click(block.x, block.y); // 打点建标（进入编辑）
+    const block = await toScreen(800, 600); // 产品色块 #6E7F93 中心（实时现算）
+    await page.mouse.click(block.x, block.y); // 打点建标（进入编辑；建标后画布扩展+适应窗口）
     await page.waitForSelector('.anno-card');
     await page.click('.toolbar >> text=吸管');
+    const bg = await toScreen(150, 950); // 背景 #DDE3EA（实时现算：建标后视图已变）
     await page.mouse.move(bg.x, bg.y);
     await page.waitForSelector('.loupe-wrap', { timeout: 3000 }); // 放大镜实时预览
     await page.mouse.click(bg.x, bg.y);
@@ -110,7 +103,9 @@ async function main() {
     assert((await page.inputValue('.anno-card .hex')) === '#123456', '合法 HEX 手改即时提交归一化');
 
     // ===== 4. 输入焦点内 Ctrl+Z 让位（P3：不删标注、走输入框原生撤销） =====
-    const material = page.locator('.anno-card .field.plain').first();
+    // ZWORK-34 ①：卡片首输入行改为 P 部件名称后，`.field.plain` 首个是 P 行——
+    // M 行按占位精确定位，保持「材料输入框内 Ctrl+Z」原语义
+    const material = page.locator('.anno-card input[placeholder="点击输入材料成型"]');
     await material.fill('铝合金压铸');
     await material.press('Control+z');
     await page.waitForTimeout(100);
@@ -122,8 +117,8 @@ async function main() {
     // ===== 5. 框选取色：区域均值建新标；Alt 框选更新选中卡片 =====
     await page.keyboard.press('Escape'); // 收起编辑
     await page.click('.toolbar >> text=框选');
-    const c1 = toScreen(600, 480);
-    const c2 = toScreen(1000, 720);
+    const c1 = await toScreen(600, 480); // 实时现算（视图随建标变化）
+    const c2 = await toScreen(1000, 720);
     await page.mouse.move(c1.x, c1.y);
     await page.mouse.down();
     await page.mouse.move(c2.x, c2.y, { steps: 6 });
@@ -134,11 +129,12 @@ async function main() {
     assert(hex === '#6E7F93', `框选区域均值取色建新标（${hex} = #6E7F93）`);
     assert((await page.locator('.anno-card').count()) === 1, '框选松手建新标（编辑态互斥，仍为 1 张展开卡）');
 
-    // Alt + 框选：更新选中卡片的 C 行
+    // Alt + 框选：更新选中卡片的 C 行（bg 重新现算：上一步框选建标已再次扩展画布/适应窗口）
+    const bg2 = await toScreen(150, 950);
     await page.keyboard.down('Alt');
-    await page.mouse.move(bg.x, bg.y);
+    await page.mouse.move(bg2.x, bg2.y);
     await page.mouse.down();
-    await page.mouse.move(bg.x + 60, bg.y + 60, { steps: 4 });
+    await page.mouse.move(bg2.x + 60, bg2.y + 60, { steps: 4 });
     await page.mouse.up();
     await page.keyboard.up('Alt');
     await page.waitForTimeout(150);

@@ -329,6 +329,8 @@ export type CardPlacer = (
 export interface BuildOptions {
   /** 场景坐标 = 自然像素序号 × fitScale */
   fitScale: number;
+  /** 产品图原点偏移（ZWORK-34：扩画布后产品图矩形 x/y，缺省 {0,0} 旧口径恒等） */
+  origin?: Pt;
   /** 卡片落位边界（场景尺寸） */
   bounds: Size;
   /** 起始编号（缺省 1） */
@@ -350,6 +352,7 @@ export function buildClownAnnotations(
   opts: BuildOptions,
 ): Annotation[] {
   const { fitScale, bounds } = opts;
+  const origin = opts.origin ?? { x: 0, y: 0 };
   const nextIndex = opts.nextIndex ?? 1;
   const makeId = opts.makeId ?? (() => crypto.randomUUID());
 
@@ -358,7 +361,7 @@ export function buildClownAnnotations(
     return {
       id: makeId(),
       index: nextIndex + i,
-      anchor: { x: r.anchor.x * fitScale, y: r.anchor.y * fitScale },
+      anchor: { x: origin.x + r.anchor.x * fitScale, y: origin.y + r.anchor.y * fitScale },
       color: { hex: rgbToHex(c), ...c },
       material: '',
       process: '',

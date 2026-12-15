@@ -16,22 +16,20 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
+import { makeMapper } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
 mkdirSync(outDir, { recursive: true });
 
-const TOOLBAR_H = 56;
-const NAT_W = 1600;
-const NAT_H = 1200;
 const PORT = 5195;
 const URL = `http://localhost:${PORT}`;
 
-// 与 src/core/constants.ts 排版口径一致
+// 与 src/core/constants.ts / autoLayout.ts 排版口径一致（ZWORK-34 卡高 288）
 const CARD_W = 320;
-const CARD_H = 248;
+const CARD_H = 288;
 const CARD_GAP = 16;
-const MARGIN = 24;
+const COLUMN_GAP = 16;
 
 function assert(cond, msg) {
   if (!cond) throw new Error(`集成 smoke 失败：${msg}`);
@@ -118,9 +116,12 @@ async function pickFile(page, buttonText, filePath) {
   await chooser.setFiles(filePath);
 }
 
-/** 排版校验：左右双列 x 归位、列内间距 ≥ 16px（ZWORK-26 错位排布，贴锚点不等距）、卡体互不重叠 */
+/** 排版校验：列 x 归位（ZWORK-34 列排产品图两侧）、列内间距 ≥ 16px（错位排布）、卡体互不重叠 */
 function verifyDualColumns(snap, label) {
-  const { leftX, rightX, mid } = snap.cols;
+  const img = snap.scene.imageRect;
+  const leftX = img.x - COLUMN_GAP - CARD_W;
+  const rightX = img.x + img.w + COLUMN_GAP;
+  const mid = img.x + img.w / 2;
   const left = [];
   const right = [];
   for (const a of snap.annotations) {
@@ -182,40 +183,31 @@ async function main() {
     await page.setInputFiles('input[type=file]', imgPath);
     await page.waitForSelector('.drop', { state: 'detached', timeout: 10000 });
 
-    // 居中口径按 .stage 实测（与各模块自测一致）
-    const fitScale = Math.min(1440 / NAT_W, (900 - TOOLBAR_H) / NAT_H, 1);
-    const sceneW = NAT_W * fitScale;
-    const sceneH = NAT_H * fitScale;
-    const stageBox = await page.locator('.stage').boundingBox();
-    const zoom0 = Math.min(stageBox.width / sceneW, stageBox.height / sceneH, 1);
-    const panX = stageBox.x + (stageBox.width - sceneW * zoom0) / 2;
-    const panY = stageBox.y + (stageBox.height - sceneH * zoom0) / 2;
-    const toScreen = (nx, ny) => ({
-      x: panX + nx * fitScale * zoom0,
-      y: panY + ny * fitScale * zoom0,
-    });
+    // 实时映射（ZWORK-34：打点即入列会扩画布＋自适应，静态视图值失效）
+    const { snap: snapNow, toScreen, sceneToScreen } = makeMapper(page);
 
     // ===== A1. 打点取色 + 标注卡（C/M/F/N）+ 引线 =====
     // 落点口径同 selftest:tidy（避开已弹卡片覆盖区；P1 在 #6E7F93 色块内）
-    const p1 = toScreen(650, 480);
+    const p1 = await toScreen(650, 480);
     await page.mouse.click(p1.x, p1.y);
     await page.waitForSelector('.anno-card .hex', { timeout: 5000 });
     assert((await page.inputValue('.anno-card .hex')) === '#6E7F93', '打点取色 HEX 正确（#6E7F93）');
-    await page.fill('.anno-card .row:has-text("M:") input.field', '铝合金 ADC12');
-    await page.fill('.anno-card .row:has-text("F:") input.field', '阳极氧化 二次着色');
-    await page.fill('.anno-card .row:has-text("N:") input.field', '色差 ΔE≤1.0');
     for (const [nx, ny] of [
       [950, 1050],
       [950, 150],
     ]) {
-      const p = toScreen(nx, ny);
+      const p = await toScreen(nx, ny);
       await page.mouse.click(p.x, p.y);
       await page.waitForTimeout(200);
     }
     await page.waitForSelector('.anno-card', { timeout: 5000 });
     await page.mouse.move(700, 28); // 收起放大镜
     await page.waitForTimeout(300);
-    let snap = await page.evaluate(() => window.__CMF_TEST__.snapshot());
+    // C/M/F/N 填写落编辑中的末卡（ZWORK-34 打点即入列：先前卡收起为徽标，导出断言随编辑卡）
+    await page.fill('.anno-card .row:has-text("M:") input.field', '铝合金 ADC12');
+    await page.fill('.anno-card .row:has-text("F:") input.field', '阳极氧化 二次着色');
+    await page.fill('.anno-card .row:has-text("N:") input.field', '色差 ΔE≤1.0');
+    let snap = await snapNow();
     assert(snap.count === 3, `打点主链路：3 点 3 卡（${snap.count}）`);
     assert(
       snap.annotations[0].hex === '#6E7F93',
@@ -231,32 +223,28 @@ async function main() {
       '一键整理 toast 提示',
     );
     await page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
-    snap = await page.evaluate(() => window.__CMF_TEST__.snapshot());
-    verifyDualColumns(
-      { ...snap, cols: { leftX: MARGIN, rightX: sceneW - MARGIN - CARD_W, mid: sceneW / 2 } },
-      '排版后',
-    );
-    console.log('[4/8] 一键排版：左右双列归位、列内间距 ≥16px（错位排布）、不重叠 OK');
+    snap = await snapNow();
+    verifyDualColumns(snap, '排版后');
+    console.log('[4/8] 一键排版：列排产品图两侧、列内间距 ≥16px（错位排布）、不重叠 OK');
 
-    // ===== A3. 排版后拖卡：位移跟手、引线跟随 =====
-    await page.keyboard.press('Escape'); // 收起编辑
+    // ===== A3. 排版后拖卡：位移跟手、引线跟随（拖编辑卡头部；位移 = 屏幕 Δ ÷ zoom，ZWORK-34）=====
     await page.click('button:has-text("选择")');
-    const anchor1 = toScreen(650, 480);
-    await page.mouse.click(anchor1.x + 13.5, anchor1.y); // 点徽标展开 #1
-    await page.waitForSelector('.anno-card .hex', { timeout: 5000 });
-    snap = await page.evaluate(() => window.__CMF_TEST__.snapshot());
-    const before1 = snap.annotations.find((a) => a.index === 1).cardPos;
+    snap = await snapNow();
+    const dragTarget = snap.annotations[snap.annotations.length - 1]; // #3 编辑中（HTML 覆盖层可拖）
+    const before1 = dragTarget.cardPos;
+    const zoom = snap.view.zoom;
     const head = await page.locator('.anno-card-head').boundingBox();
     await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2);
     await page.mouse.down();
     await page.mouse.move(head.x + head.width / 2 - 60, head.y + head.height / 2 + 40, { steps: 6 });
     await page.mouse.up();
     await page.waitForTimeout(150);
-    snap = await page.evaluate(() => window.__CMF_TEST__.snapshot());
-    const moved = snap.annotations.find((a) => a.index === 1).cardPos;
+    snap = await snapNow();
+    const moved = snap.annotations.find((a) => a.index === dragTarget.index).cardPos;
     assert(
-      Math.abs(moved.x - (before1.x - 60)) <= 2 && Math.abs(moved.y - (before1.y + 40)) <= 2,
-      `排版后拖卡位移跟手（#1 卡位 Δ${(moved.x - before1.x).toFixed(1)}, ${(moved.y - before1.y).toFixed(1)}）`,
+      Math.abs(moved.x - (before1.x - 60 / zoom)) <= 2 &&
+        Math.abs(moved.y - (before1.y + 40 / zoom)) <= 2,
+      `排版后拖卡位移跟手（#${dragTarget.index} 卡位 Δ${(moved.x - before1.x).toFixed(1)}, ${(moved.y - before1.y).toFixed(1)} ＝ 屏幕 Δ ÷ zoom ${zoom.toFixed(2)}）`,
     );
     const leaderPixels = await page.evaluate(() => {
       const c = document.querySelector('.stage-canvas');
@@ -272,16 +260,17 @@ async function main() {
     assert(leaderPixels > 20, `排版后拖卡引线跟随重算（引线像素 ${leaderPixels}）`);
     console.log('[5/8] 排版后拖卡 + 引线跟随 OK');
 
-    // ===== A4. 荐色回填 =====
+    // ===== A4. 荐色回填（应用到活动标注 = 编辑中 #3；ZWORK-34 打点即入列后末卡为编辑卡）=====
     const match = page.locator('.cl-matches .cl-match').first();
     const matchName = (await match.locator('.cl-name').textContent())?.trim() ?? '';
     const matchHex = (await match.locator('.cl-hex').textContent())?.trim() ?? '';
     await match.click();
     await page.waitForTimeout(200);
-    snap = await page.evaluate(() => window.__CMF_TEST__.snapshot());
+    snap = await snapNow();
+    const activeIndex = snap.annotations[snap.annotations.length - 1].index;
     assert(
-      snap.annotations.find((a) => a.index === 1).hex === matchHex,
-      `荐色回填写入卡片 C 行（${matchHex}）`,
+      snap.annotations.find((a) => a.index === activeIndex).hex === matchHex,
+      `荐色回填写入活动卡片 C 行（#${activeIndex} ${matchHex}）`,
     );
     const targetName = (await page.textContent('.cl-target .cl-name'))?.trim() ?? '';
     assert(targetName !== '未命名色' && targetName.length > 0, `荐色回填色名生效（${targetName}）`);
@@ -302,19 +291,20 @@ async function main() {
       dlA.suggestedFilename() === ruleName('product-sample', 'png'),
       `PNG 文件名规则统一（${dlA.suggestedFilename()}）`,
     );
-    const expW = Math.round(sceneW * 2);
-    const expH = Math.round(sceneH * 2);
+    const expW = Math.round(snap.scene.width * 2);
+    const expH = Math.round(snap.scene.height * 2);
     const szA = pngSize(pngA);
     assert(szA.width === expW && szA.height === expH, `PNG 2x 分辨率 = 画布显示尺寸 × 2（${expW}×${expH}）`);
 
     // 缩放 + 平移后再导出：内容与视图同源（分辨率恒定、逐像素一致）
     await page.keyboard.down('Space');
-    await page.mouse.move(toScreen(800, 600).x, toScreen(800, 600).y);
+    const panPt = await toScreen(800, 600);
+    await page.mouse.move(panPt.x, panPt.y);
     await page.mouse.down();
-    await page.mouse.move(toScreen(800, 600).x + 120, toScreen(800, 600).y - 80, { steps: 6 });
+    await page.mouse.move(panPt.x + 120, panPt.y - 80, { steps: 6 });
     await page.mouse.up();
     await page.keyboard.up('Space');
-    await page.mouse.move(toScreen(800, 600).x, toScreen(800, 600).y);
+    await page.mouse.move(panPt.x, panPt.y);
     for (let i = 0; i < 3; i++) {
       await page.mouse.wheel(0, -120);
       await page.waitForTimeout(30);
@@ -349,7 +339,7 @@ async function main() {
     await page.waitForSelector('.toast');
     const svg = readFileSync(svgPath, 'utf8');
     assert(svg.includes('<svg'), 'SVG 成品可打开（<svg> 根元素）');
-    assert(/<text[^>]*>#1<\/text>/.test(svg), 'SVG 文本为 <text> 元素（卡头 #1 可选中/可编辑）');
+    assert(/<text[^>]*>#\d<\/text>/.test(svg), 'SVG 文本为 <text> 元素（卡头 #n 可选中/可编辑）');
     assert(svg.includes('铝合金 ADC12') && svg.includes('阳极氧化 二次着色'), 'SVG 含 C/M/F/N 字段文本');
     assert(svg.includes(matchHex) && svg.includes(matchName), `SVG 含荐色回填色名与色值（${matchName} ${matchHex}）`);
     assert(svg.includes('<path'), 'SVG 引线为矢量 <path>');
@@ -386,8 +376,7 @@ async function main() {
       undefined,
       { timeout: 15000 },
     );
-    snap = await page.evaluate(() => window.__CMF_TEST__.snapshot());
-    const clownSceneW = 1200 * snap.fitScale;
+    snap = await snapNow();
     assert(
       snap.annotations.every((a) => a.anchorLocked === true),
       'CLOWN 建标：8 锚点默认锁定',
@@ -395,18 +384,8 @@ async function main() {
     await page.click('button:has-text("一键整理")');
     await page.waitForSelector('.toast', { timeout: 5000 });
     await page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
-    snap = await page.evaluate(() => window.__CMF_TEST__.snapshot());
-    verifyDualColumns(
-      {
-        ...snap,
-        cols: {
-          leftX: MARGIN,
-          rightX: clownSceneW - MARGIN - CARD_W,
-          mid: clownSceneW / 2,
-        },
-      },
-      'CLOWN 后排版',
-    );
+    snap = await snapNow();
+    verifyDualColumns(snap, 'CLOWN 后排版');
     await page.click('.toolbar >> text=导出');
     await page.waitForSelector('.modal');
     await page.click('.modal .seg .s >> text=PNG');
@@ -419,7 +398,7 @@ async function main() {
     await page.waitForSelector('.toast');
     const szC = pngSize(clownPng);
     assert(
-      szC.width === Math.round(clownSceneW * 2) && szC.height === Math.round(800 * snap.fitScale * 2),
+      szC.width === Math.round(snap.scene.width * 2) && szC.height === Math.round(snap.scene.height * 2),
       `CLOWN 链路导出分辨率 = 画布显示尺寸 × 2（${szC.width}×${szC.height}）`,
     );
     console.log('[8/8] CLOWN 建标 → 一键排版 → 导出 PNG OK');

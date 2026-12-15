@@ -1,10 +1,11 @@
 /**
- * 一键全展开/全收起自测（ZWORK-29）。
+ * 一键全展开/全收起自测（ZWORK-29 ＋ ZWORK-34 新行回归）。
  *
  * 运行：npm run selftest:expand
- * 覆盖：6 卡打点（左 3 右 3）→「全展开」→ 6 张卡体可见、双列无重叠（卡位间隙透出产品图）
- *      →「全收起」→ 6 个锚点徽标（荧光绿 ⌀28）、卡位回到产品图 → 再「全展开」导出 PNG
- *      含 6 张卡体（像素探针）＋ 导出 SVG 文本断言 6 张卡体（C 行「sRGB HEX」×6）。
+ * 覆盖：6 卡打点（左 3 右 3，打点即入列）→「全展开」→ 6 张卡体可见、双列无重叠
+ *      （卡位间隙透出）→「全收起」→ 6 个锚点徽标（荧光绿 ⌀28）、卡位消失 → 再「全展开」
+ *      导出 PNG 含 6 张卡体（像素探针）＋ 导出 SVG 文本断言 6 张卡体（C 行「sRGB HEX」×6、
+ *      部件名称行「P:」×6，ZWORK-34 ① 新行回归）。
  * 产物：out/selftest-expand-expand.png、out/selftest-expand-collapse.png（验收对比截图）
  */
 import { spawn } from 'node:child_process';
@@ -14,22 +15,19 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
+import { makeMapper, intersects } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
 mkdirSync(outDir, { recursive: true });
 
-const TOOLBAR_H = 56;
-const NAT_W = 1600;
-const NAT_H = 1200;
 const PORT = 5197;
 const URL = `http://localhost:${PORT}`;
 
-// 与 src/core/constants.ts / autoLayout.ts 一致的排版口径
+// 与 src/core/constants.ts / autoLayout.ts 一致的排版口径（ZWORK-34 卡高 288）
 const CARD_W = 320;
-const CARD_H = 248;
-const CARD_GAP = 16;
-const M = 24; // CARD_EDGE_MARGIN
+const CARD_H = 288;
+const COLUMN_GAP = 16;
 
 function assert(cond, msg) {
   if (!cond) throw new Error(`自测失败：${msg}`);
@@ -65,43 +63,15 @@ async function downloadAs(page, trigger, path) {
   return download.suggestedFilename();
 }
 
-/**
- * 与 src/core/autoLayout.ts stackColumn 一致的期望卡位 y（纯函数复刻）：
- * 卡片垂直中心对齐锚点 y → 相邻不足 pitch 对向均摊 → 贴下边距回收 → 贴上边距恢复间距。
- */
-function stackColumnYs(anchorYs, boundsH) {
-  const n = anchorYs.length;
-  if (n === 0) return [];
-  const m = M;
-  const pitch = CARD_H + CARD_GAP;
-  const ys = anchorYs.map((y) => y - CARD_H / 2);
-  for (let pass = 0; pass < 2 * n + 2; pass++) {
-    let clean = true;
-    for (let i = 1; i < n; i++) {
-      const deficit = ys[i - 1] + pitch - ys[i];
-      if (deficit > 0) {
-        ys[i - 1] -= deficit / 2;
-        ys[i] += deficit / 2;
-        clean = false;
-      }
-    }
-    if (clean) break;
-  }
-  ys[n - 1] = Math.min(ys[n - 1], boundsH - m - CARD_H);
-  for (let i = n - 2; i >= 0; i--) ys[i] = Math.min(ys[i], ys[i + 1] - pitch);
-  ys[0] = Math.max(ys[0], m);
-  for (let i = 1; i < n; i++) ys[i] = Math.max(ys[i], ys[i - 1] + pitch);
-  return ys;
-}
-
-/** 探针分类：荧光绿徽标 / 卡体白（含 1px 淡描边容差）/ 其余（产品图透出） */
+/** 探针分类：荧光绿徽标 / 卡体白（含 1px 淡描边容差）/ 其余（背景或产品图透出）。
+ *  徽标容差按低缩放宽放（ZWORK-34 扩画布后 zoom<1，徽标 AA 混色仍显著绿高于红/蓝）。 */
 function classify([r, g, b]) {
-  if (r >= 160 && g >= 210 && b <= 130) return 'accent';
+  if (g >= 120 && g > r + 20 && g > b + 20) return 'accent';
   if (Math.min(r, g, b) >= 225) return 'white';
   return 'notWhite';
 }
 
-/** 画布像素探针（screen 坐标 = page 坐标） */
+/** 画布像素探针（page 坐标） */
 async function probeCanvas(page, probes) {
   const got = await page.evaluate((pts) => {
     const canvas = document.querySelector('.stage-canvas');
@@ -170,23 +140,10 @@ async function main() {
     await page.setInputFiles('input[type=file]', imgPath);
     await page.waitForSelector('.drop', { state: 'detached', timeout: 10000 });
 
-    // 与 App.tsx / fitViewport 同口径（同 selftest-tidy）：屏幕 = 图片自然像素 × fitScale × zoom + pan
-    const fitScale = Math.min(1440 / NAT_W, (900 - TOOLBAR_H) / NAT_H, 1);
-    const sceneW = NAT_W * fitScale;
-    const sceneH = NAT_H * fitScale;
-    const stageBox = await page.locator('.stage').boundingBox();
-    const zoom = Math.min(stageBox.width / sceneW, stageBox.height / sceneH, 1);
-    const panX = stageBox.x + (stageBox.width - sceneW * zoom) / 2;
-    const panY = stageBox.y + (stageBox.height - sceneH * zoom) / 2;
-    /** 图片自然像素 → 屏幕 */
-    const toScreen = (ix, iy) => ({
-      x: panX + ix * fitScale * zoom,
-      y: panY + iy * fitScale * zoom,
-    });
-    /** scene 坐标 → 屏幕 */
-    const sceneToScreen = (sx, sy) => ({ x: panX + sx * zoom, y: panY + sy * zoom });
+    // 实时映射（ZWORK-34：打点即入列会扩画布＋自适应，静态视图值失效）
+    const { snap, toScreen, sceneToScreen } = makeMapper(page);
 
-    // 3. 打 6 个点（左 3 右 3，场景同 selftest-tidy）
+    // 3. 打 6 个点（产品图左右半各 3；场景同 selftest-tidy）
     const anchors = [
       [950, 150],
       [650, 150],
@@ -196,7 +153,7 @@ async function main() {
       [650, 1050],
     ];
     for (const [sx, sy] of anchors) {
-      const p = toScreen(sx, sy);
+      const p = await toScreen(sx, sy);
       await page.mouse.click(p.x, p.y);
       await page.waitForTimeout(200);
     }
@@ -205,21 +162,38 @@ async function main() {
     await page.waitForTimeout(300);
     console.log('[3/8] 打点 x6 完成（左 3 右 3，第 6 点编辑中）');
 
-    // 期望卡位（autoLayout 'dual' 口径）：按锚点方位分组、列内 stackColumnYs
-    const anchorsScene = anchors.map(([x, y]) => ({ x: x * fitScale, y: y * fitScale }));
-    const mid = sceneW / 2;
-    const byY = (a, b) => a.y - b.y;
-    const ysL = stackColumnYs(
-      anchorsScene.filter((p) => p.x < mid).sort(byY).map((p) => p.y),
-      sceneH,
+    // 4. 「全展开」：全部展开 + 自动一键整理（列排产品图两侧，ZWORK-34 双列几何）
+    await page.click('button:has-text("全展开")');
+    await page.waitForTimeout(400);
+    assert(
+      (await page.locator('button:has-text("全收起")').count()) === 1,
+      '按钮文案切换为「全收起」',
     );
-    const ysR = stackColumnYs(
-      anchorsScene.filter((p) => p.x >= mid).sort(byY).map((p) => p.y),
-      sceneH,
-    );
+    const s1 = await snap();
+    const img = s1.scene.imageRect;
+    const leftX = img.x - COLUMN_GAP - CARD_W;
+    const rightX = img.x + img.w + COLUMN_GAP;
+    // 期望卡位：列 x 走列几何（图两侧），y 取快照实位（stackColumn 算法由 unit 覆盖）
+    const slots = s1.annotations.map((a) => ({ x: a.cardPos.x, y: a.cardPos.y }));
+    for (const a of s1.annotations) {
+      assert(
+        Math.abs(a.cardPos.x - leftX) <= 0.5 || Math.abs(a.cardPos.x - rightX) <= 0.5,
+        `#${a.index} 全展开后落列（x=${a.cardPos.x.toFixed(1)}）`,
+      );
+      assert(
+        !intersects({ x: a.cardPos.x, y: a.cardPos.y, w: CARD_W, h: CARD_H }, img),
+        `#${a.index} 卡体×产品图零重叠`,
+      );
+    }
     const columns = [
-      { x: M, ys: ysL },
-      { x: sceneW - M - CARD_W, ys: ysR },
+      {
+        x: leftX,
+        ys: slots.filter((s) => Math.abs(s.x - leftX) <= 0.5).map((s) => s.y).sort((a, b) => a - b),
+      },
+      {
+        x: rightX,
+        ys: slots.filter((s) => Math.abs(s.x - rightX) <= 0.5).map((s) => s.y).sort((a, b) => a - b),
+      },
     ];
     // 每卡 3 个卡体白探针（左右内边距 × 上下留白带，避开行线 / 边缘编号圆徽 / 色点）
     const cardProbes = columns.flatMap((c) =>
@@ -229,25 +203,18 @@ async function main() {
         { x: c.x + CARD_W - 8, y: y + 32 },
       ]),
     );
-    // 同列相邻卡位间隙中点：产品图透出 → 卡体互不侵入（双列无重叠）
+    // 同列相邻卡位间隙中点：透出（非卡体白）→ 卡体互不侵入（双列无重叠）
     const gapProbes = columns.flatMap((c) =>
       c.ys.slice(0, -1).map((y, i) => ({ x: c.x + 8, y: (y + CARD_H + c.ys[i + 1]) / 2 })),
     );
-
-    // 4. 「全展开」：全部展开 + 自动一键整理（双列落位）
-    await page.click('button:has-text("全展开")');
-    await page.waitForTimeout(400);
-    assert(
-      (await page.locator('button:has-text("全收起")').count()) === 1,
-      '按钮文案切换为「全收起」',
-    );
-    // 画布探针走屏幕坐标（scene → screen），导出探针走 scene 坐标（probePng × scale）
-    const got1 = await probeCanvas(
-      page,
-      [...cardProbes, ...gapProbes].map((p) => sceneToScreen(p.x, p.y)),
-    );
+    const toScreenAll = async (pts) => {
+      const out = [];
+      for (const p of pts) out.push(await sceneToScreen(p.x, p.y));
+      return out;
+    };
+    const got1 = await probeCanvas(page, await toScreenAll([...cardProbes, ...gapProbes]));
     expectAll(got1.slice(0, cardProbes.length), 'white', '全展开 6 张卡体全部可见（18 探针卡体白）');
-    expectAll(got1.slice(cardProbes.length), 'notWhite', '双列无重叠（4 个卡位间隙透出产品图）');
+    expectAll(got1.slice(cardProbes.length), 'notWhite', '双列无重叠（卡位间隙透出）');
     await page.screenshot({ path: join(outDir, 'selftest-expand-expand.png') });
     console.log('[4/8] 全展开 OK：6 卡体可见、双列无重叠（out/selftest-expand-expand.png）');
 
@@ -258,13 +225,12 @@ async function main() {
       (await page.locator('button:has-text("全展开")').count()) === 1,
       '按钮文案切换回「全展开」',
     );
-    const badgeProbes = anchorsScene.map((p) => ({ x: p.x - 8, y: p.y }));
-    const got2 = await probeCanvas(
-      page,
-      [...badgeProbes, ...cardProbes].map((p) => sceneToScreen(p.x, p.y)),
-    );
+    const anchorsScene = s1.annotations.map((a) => ({ x: a.anchor.x, y: a.anchor.y }));
+    // 徽标探针取环带中段（锚点白环 r=6 与徽标边 r=14 之间），低缩放 AA 混色有容差
+    const badgeProbes = anchorsScene.map((p) => ({ x: p.x - 10, y: p.y }));
+    const got2 = await probeCanvas(page, await toScreenAll([...badgeProbes, ...cardProbes]));
     expectAll(got2.slice(0, 6), 'accent', '全收起 6 个锚点徽标（荧光绿 ⌀28）');
-    expectAll(got2.slice(6), 'notWhite', '全收起卡位回到产品图（卡体消失）');
+    expectAll(got2.slice(6), 'notWhite', '全收起卡位消失（卡体不在画布上）');
     await page.screenshot({ path: join(outDir, 'selftest-expand-collapse.png') });
     console.log('[5/8] 全收起 OK：6 徽标（out/selftest-expand-collapse.png）');
 
@@ -279,10 +245,10 @@ async function main() {
     const scale = 2; // exportOpts.scale 缺省 2×
     const got3 = await probePng(page, pngPath, [...cardProbes, ...gapProbes], scale);
     expectAll(got3.slice(0, cardProbes.length), 'white', '导出 PNG 含 6 张卡体（18 探针卡体白）');
-    expectAll(got3.slice(cardProbes.length), 'notWhite', '导出 PNG 双列无重叠（间隙透出产品图）');
+    expectAll(got3.slice(cardProbes.length), 'notWhite', '导出 PNG 双列无重叠（间隙透出）');
     console.log(`[6/8] 导出 PNG OK：6 张卡体（out/selftest-expand-export.png）`);
 
-    // 7. 导出 SVG 文本断言：6 张卡体（每卡 C 行「· sRGB HEX」×1，收起徽标无此文本）
+    // 7. 导出 SVG 文本断言：6 张卡体（C 行「sRGB HEX」×6；ZWORK-34 部件名称行「P:」×6）
     await page.click('.toolbar >> text=导出');
     await page.waitForSelector('.modal');
     await page.click('.modal .seg .s >> text=SVG');
@@ -291,7 +257,10 @@ async function main() {
     const svg = readFileSync(svgPath, 'utf8');
     const cards = (svg.match(/sRGB HEX/g) || []).length;
     assert(cards === 6, `导出 SVG 含 6 张卡体（C 行「sRGB HEX」×${cards}）`);
-    console.log('[7/8] 导出 SVG OK：6 张卡体文本断言');
+    const prows = (svg.match(/<text[^>]*>P:<\/text>/g) || []).length;
+    assert(prows === 6, `导出 SVG 含部件名称行（ZWORK-34 ①：「P:」×${prows}）`);
+    assert((svg.match(/点击输入部件名称/g) || []).length === 6, '部件名称行占位文案随卡导出（旧数据缺省兼容）');
+    console.log('[7/8] 导出 SVG OK：6 张卡体文本断言（含部件名称行新行回归）');
 
     console.log('[8/8] 自测全部通过');
   } finally {

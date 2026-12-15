@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { initialState, reducer, type Action, type AppState } from '../../src/state/store';
+import {
+  applyExpand,
+  initialState,
+  reducer,
+  type Action,
+  type AppState,
+} from '../../src/state/store';
 import type { Annotation, Scene } from '../../src/types/annotation';
+import { imageRectOf } from '../../src/core/geometry';
+import { CARD_EDGE_MARGIN, CARD_W } from '../../src/core/constants';
+import { columnRects } from '../../src/core/autoLayout';
+import { placeCardInColumn, visibleFootprint } from '../../src/core/layout';
 
 /** 场景造数：一视图一张产品图（1000×800） */
 const scene = (over: Partial<Scene> = {}): Scene => ({
@@ -295,5 +305,122 @@ describe('一键全展开/全收起（ZWORK-29 · EXPAND_ALL / COLLAPSE_ALL）',
     s = run(s, { type: 'COLLAPSE_ALL' });
     expect(s.history).toBe(history);
     expect(s.nextIndex).toBe(nextIndex);
+  });
+});
+
+describe('ZWORK-34 · applyExpand 画布按需扩展＋整体平移（纯函数、幂等）', () => {
+  const withAnns: Scene = {
+    ...scene({ imageRect: { x: 360, y: 0, w: 1000, h: 800 } }),
+    annotations: [
+      ann({ id: 'a1', index: 1, anchor: { x: 400, y: 100 }, cardPos: { x: 24, y: 200 } }),
+      ann({ id: 'a2', index: 2, anchor: { x: 800, y: 300 }, cardPos: { x: 1400, y: 200 } }),
+    ],
+  };
+
+  it('left 整体平移（anchor / cardPos / imageRect.x 同步），width/height 扩展', () => {
+    const next = applyExpand(withAnns, { left: 360, right: 120, bottom: 80 });
+    expect(next.width).toBe(1000 + 360 + 120);
+    expect(next.height).toBe(800 + 80);
+    expect(next.imageRect).toEqual({ x: 720, y: 0, w: 1000, h: 800 });
+    expect(next.annotations.map((a) => a.anchor.x)).toEqual([760, 1160]);
+    expect(next.annotations.map((a) => a.cardPos.x)).toEqual([384, 1760]);
+    // y 不动（相对布局不变）
+    expect(next.annotations.map((a) => a.anchor.y)).toEqual([100, 300]);
+  });
+
+  it('expand 全 0 原引用返回；二次执行结果不变（幂等基准）', () => {
+    expect(applyExpand(withAnns, { left: 0, right: 0, bottom: 0 })).toBe(withAnns);
+    const once = applyExpand(withAnns, { left: 360, right: 120, bottom: 80 });
+    expect(applyExpand(once, { left: 0, right: 0, bottom: 0 })).toBe(once);
+  });
+});
+
+describe('ZWORK-34 ③④ · AUTO_LAYOUT 避让产品图 / 打点即入列（reducer 接 planLayout ＋ applyExpand）', () => {
+  /** 满幅产品图场景（导入即此值）：列排图两侧 → 首次整理 / 打点即扩画布 */
+  const full = (): Scene => scene({ imageRect: { x: 0, y: 0, w: 1000, h: 800 } });
+  const EXPAND_EACH = CARD_EDGE_MARGIN + CARD_W + 16;
+
+  it('AUTO_LAYOUT：卡片列排产品图两侧（卡体×产品图零重叠），画布按需扩展、整体平移', () => {
+    let s = run(initialState, { type: 'IMPORT_SUCCESS', scene: full(), basename: '产品图', viewId: 'v1' });
+    s = run(s, {
+      type: 'CREATE_ANNOTATION',
+      annotation: ann({ id: 'a1', index: 1, anchor: { x: 200, y: 300 }, cardPos: { x: 220, y: 280 } }),
+    });
+    s = run(s, {
+      type: 'CREATE_ANNOTATION',
+      annotation: ann({ id: 'a2', index: 2, anchor: { x: 800, y: 300 }, cardPos: { x: 820, y: 280 } }),
+    });
+    const before = s.scene!;
+    s = run(s, { type: 'AUTO_LAYOUT' });
+    const sc = s.scene!;
+    const img = imageRectOf(sc);
+    expect(sc.width).toBe(before.width + 2 * EXPAND_EACH);
+    expect(img.x).toBe(EXPAND_EACH);
+    const { leftX, rightX } = columnRects(img, 'dual');
+    for (const a of sc.annotations) {
+      expect(a.cardPos.x === leftX || a.cardPos.x === rightX).toBe(true);
+      expect(a.cardPos.x + CARD_W <= img.x || a.cardPos.x >= img.x + img.w).toBe(true);
+    }
+    // 幂等：再跑一次场景尺寸与卡位不变
+    const again = run(s, { type: 'AUTO_LAYOUT' });
+    expect(again.scene?.width).toBe(sc.width);
+    expect(again.scene?.height).toBe(sc.height);
+    expect(again.scene?.annotations.map((a) => a.cardPos)).toEqual(sc.annotations.map((a) => a.cardPos));
+  });
+
+  it('CREATE_ANNOTATION 带 expand：打点即入列，扩展后锚点 / 卡位整体平移到位', () => {
+    let s = run(initialState, { type: 'IMPORT_SUCCESS', scene: full(), basename: '产品图', viewId: 'v1' });
+    const anchor = { x: 200, y: 300 };
+    // 与 CanvasStage.createAt 同口径：placeCardInColumn 扩展前坐标 + expand
+    const { rect, expand } = placeCardInColumn(
+      anchor,
+      imageRectOf(s.scene!),
+      { w: s.scene!.width, h: s.scene!.height },
+      [],
+      'dual',
+    );
+    s = run(s, {
+      type: 'CREATE_ANNOTATION',
+      annotation: ann({ id: 'a1', index: 1, anchor, cardPos: { x: rect.x, y: rect.y } }),
+      expand,
+    });
+    const sc = s.scene!;
+    const img = imageRectOf(sc);
+    expect(sc.width).toBe(1000 + 2 * EXPAND_EACH);
+    expect(sc.annotations[0].anchor.x).toBe(anchor.x + expand.left);
+    expect(sc.annotations[0].cardPos.x).toBe(rect.x + expand.left);
+    expect(sc.annotations[0].cardPos.x + CARD_W <= img.x || sc.annotations[0].cardPos.x >= img.x + img.w).toBe(true);
+  });
+
+  it('打点只增不重排：手动拖过的卡保持手动位（手动优先）', () => {
+    let s = run(initialState, { type: 'IMPORT_SUCCESS', scene: full(), basename: '产品图', viewId: 'v1' });
+    const a1anchor = { x: 200, y: 300 };
+    const r1 = placeCardInColumn(a1anchor, imageRectOf(s.scene!), { w: s.scene!.width, h: s.scene!.height }, [], 'dual');
+    s = run(s, {
+      type: 'CREATE_ANNOTATION',
+      annotation: ann({ id: 'a1', index: 1, anchor: a1anchor, cardPos: { x: r1.rect.x, y: r1.rect.y } }),
+      expand: r1.expand,
+    });
+    // 手动拖卡到任意位置
+    const manual = { x: 500, y: 120 };
+    s = run(s, { type: 'MOVE_CARD', id: 'a1', pos: manual });
+
+    // 打第二点：只增不重排（a1 手动位不动，a2 照常落列）
+    const sc = s.scene!;
+    const a2anchor = { x: 300, y: 500 };
+    const r2 = placeCardInColumn(
+      a2anchor,
+      imageRectOf(sc),
+      { w: sc.width, h: sc.height },
+      sc.annotations.map((a) => visibleFootprint(a)),
+      'dual',
+    );
+    s = run(s, {
+      type: 'CREATE_ANNOTATION',
+      annotation: ann({ id: 'a2', index: s.nextIndex, anchor: a2anchor, cardPos: { x: r2.rect.x, y: r2.rect.y } }),
+      expand: r2.expand,
+    });
+    expect(s.scene?.annotations[0].cardPos).toEqual(manual);
+    expect(s.scene?.annotations[1].cardPos).toEqual({ x: r2.rect.x + r2.expand.left, y: r2.rect.y });
   });
 });

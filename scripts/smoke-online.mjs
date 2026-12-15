@@ -3,6 +3,8 @@
  * 导入产品图 → 打点（自动取色）→ 填写标注卡 → 一键整理 → 导出 PNG（文件名含 -Finis-）
  *
  * 运行：node scripts/smoke-online.mjs [baseURL]
+ *   缺省 baseURL = 线上站点；本地验证可传 http://localhost:4173（npm run build &&
+ *   npx vite preview --port 4173 --strictPort 后指向预览服务）。
  * 产物：out/smoke-online-*.png（截图）、out/smoke-online-export.png（导出成品）
  */
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -10,15 +12,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
+import { makeMapper } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
 mkdirSync(outDir, { recursive: true });
 
 const BASE = process.argv[2] || 'https://zengguoshun.github.io/finis/';
-const TOOLBAR_H = 56;
-const NAT_W = 1600;
-const NAT_H = 1200;
 
 function assert(cond, msg) {
   if (!cond) throw new Error(`线上冒烟失败：${msg}`);
@@ -66,13 +66,10 @@ async function main() {
     console.log('[2/5] 导入产品图 OK');
 
     // 2. 打点 + 自动取色（固定测试图取色期望 #6E7F93）
-    const fitScale = Math.min(1440 / NAT_W, (900 - TOOLBAR_H) / NAT_H, 1);
-    const sceneW = NAT_W * fitScale;
-    const sceneH = NAT_H * fitScale;
-    const stageBox = await page.locator('.stage').boundingBox();
-    const offsetX = stageBox.x + (stageBox.width - sceneW) / 2;
-    const offsetY = stageBox.y + (stageBox.height - sceneH) / 2;
-    await page.mouse.click(offsetX + 800 * fitScale, offsetY + 600 * fitScale);
+    // 坐标为产品图自然像素，实时映射（ZWORK-34：打点即入列扩画布＋自适应，静态视图值失效）
+    const { toScreen } = makeMapper(page);
+    const pt = await toScreen(800, 600);
+    await page.mouse.click(pt.x, pt.y);
     await page.waitForSelector('.anno-card', { timeout: 10000 });
     const hex = await page.inputValue('.anno-card .hex');
     assert(hex === '#6E7F93', `自动取色 HEX 正确（${hex}）`);

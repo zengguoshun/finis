@@ -21,6 +21,7 @@ import {
   CLOWN_W,
   makeClownImage,
 } from './make-clown-image.mjs';
+import { makeMapper } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
@@ -69,10 +70,12 @@ async function pickFile(page, buttonText, filePath) {
 /** 建标结果几何校验：锚点落位准确、取色 = 块中心色值、边界色块不漏不重 */
 function verifyClownBuild(snap) {
   assert(snap.count === BLOCK_COUNT, `自动建标数量与色块数一致（${snap.count} = ${BLOCK_COUNT}）`);
+  // 场景坐标 → 自然像素：减产品图原点（ZWORK-34 scene.imageRect，缺省全幅 = 旧口径）再除 fitScale
+  const img = snap.scene?.imageRect ?? { x: 0, y: 0 };
   const seen = new Map();
   for (const a of snap.annotations) {
-    const px = Math.round(a.anchor.x / snap.fitScale);
-    const py = Math.round(a.anchor.y / snap.fitScale);
+    const px = Math.round((a.anchor.x - img.x) / snap.fitScale);
+    const py = Math.round((a.anchor.y - img.y) / snap.fitScale);
     const block = blockAt(px, py);
     assert(
       a.hex === block.hex,
@@ -129,6 +132,9 @@ async function main() {
       viewport: { width: 1440, height: 900 },
     });
     const page = await context.newPage();
+    // 实时屏幕映射（ZWORK-34）：打点即入列会按需扩展画布＋自动「适应窗口」，静态视图值失效，
+    // 每次点击前现算（sceneToScreen = 场景坐标 → page 坐标）
+    const map = makeMapper(page);
     await page.goto(URL);
 
     // 2. 点「CLOWN 建标」导入 CLOWN 图（无产品图：CLOWN 图直接作为画布图，双列排版）
@@ -155,9 +161,9 @@ async function main() {
 
     // 3. 锁定交互：锁定拖不动 → 锁标解锁 → 拖动微调 → 锁标重锁
     const target = snap.annotations[0];
-    const stage = await page.locator('.stage').boundingBox();
-    const sx = stage.x + target.anchor.x * snap.view.zoom + snap.view.pan.x;
-    const sy = stage.y + target.anchor.y * snap.view.zoom + snap.view.pan.y;
+    const anchorScreen = await map.sceneToScreen(target.anchor.x, target.anchor.y);
+    const sx = anchorScreen.x;
+    const sy = anchorScreen.y;
     await page.mouse.click(sx, sy);
     await page.waitForSelector('.lock-chip', { timeout: 5000 });
     const chipLocked = await page.textContent('.lock-chip');
@@ -199,14 +205,12 @@ async function main() {
     console.log('[5/8] 锚点锁定 → 解锁微调 → 重锁 OK');
 
     // 4. 主链路抽样：打点仍可用（CLOWN 建标未破坏手动打点）
-    const before = (await page.evaluate(() => window.__CMF_TEST__.snapshot())).count;
-    // 双列卡片之间的空白处（场景坐标 (600, 40) 附近无卡、无锚点）
-    const view = afterRelock.view;
-    const mx = stage.x + 600 * view.zoom + view.pan.x;
-    const my = stage.y + 40 * view.zoom + view.pan.y;
-    await page.mouse.click(mx, my);
+    const before = (await map.snap()).count;
+    // 双列卡片之间的空白处（场景坐标 (600, 40) 附近无卡、无锚点），映射实时现算
+    const mx = await map.sceneToScreen(600, 40);
+    await page.mouse.click(mx.x, mx.y);
     await page.waitForTimeout(200);
-    const after = (await page.evaluate(() => window.__CMF_TEST__.snapshot())).count;
+    const after = (await map.snap()).count;
     assert(after === before + 1, `手动打点主链路不受影响（${before} → ${after}）`);
     await page.screenshot({ path: join(outDir, 'selftest-clown-manual.png') });
     console.log('[6/8] 手动打点主链路 OK');

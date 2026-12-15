@@ -1,5 +1,6 @@
 import type { Annotation, Scene, ViewDoc } from '../types/annotation';
 import { buildSummaryRows, DEFAULT_VIEW, type SummaryRow } from './summaryTable';
+import { imageRectOf } from './geometry';
 
 /**
  * 多视图与跨视图编号顺延（Phase 4 B · ZWORK-23，基准 docs/design-reference/ref-14）。
@@ -47,9 +48,11 @@ export function anchorPercent(
   a: Annotation,
   scene: Scene,
 ): { xPct: number; yPct: number } {
-  const pct = (v: number, total: number) =>
-    total > 0 ? Math.round((v / total) * 1000) / 10 : 0;
-  return { xPct: pct(a.anchor.x, scene.width), yPct: pct(a.anchor.y, scene.height) };
+  // 产品图矩形口径（ZWORK-34）：扩画布后百分比仍相对产品图（缺省全幅，旧口径恒等）
+  const img = imageRectOf(scene);
+  const pct = (v: number, base: number, total: number) =>
+    total > 0 ? Math.round(((v - base) / total) * 1000) / 10 : 0;
+  return { xPct: pct(a.anchor.x, img.x, img.w), yPct: pct(a.anchor.y, img.y, img.h) };
 }
 
 /** 跨视图定位浮层文本：`#N · X 56.0% · Y 37.2%`（ref-14 口径） */

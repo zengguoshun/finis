@@ -15,6 +15,7 @@
     "selftest:export": "node scripts/selftest-export.mjs",
     "selftest:layout": "node scripts/selftest-layout.mjs",
     "selftest:tidy": "node scripts/selftest-tidy.mjs",
+    "selftest:points": "node scripts/selftest-points.mjs",
     "selftest:expand": "node scripts/selftest-expand.mjs",
     "selftest:suggest": "node scripts/selftest-suggest.mjs",
     "selftest:colorpick": "node scripts/selftest-colorpick.mjs",

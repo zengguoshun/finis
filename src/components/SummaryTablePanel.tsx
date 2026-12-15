@@ -84,7 +84,8 @@ export default function SummaryTablePanel() {
     if (!a) return;
     const swatch: ColorSwatch = {
       code: a.colorCode ?? '',
-      name: a.colorName ?? a.partName ?? (a.colorCode || `收回色 ${a.index}`),
+      // ZWORK-34 收口：色名链只取颜色侧（色名 → 色号 → 收回色 N），不再回退部件名称（两列不混义）
+      name: a.colorName ?? (a.colorCode || `收回色 ${a.index}`),
       hex: a.color.hex,
       source: 'user',
     };

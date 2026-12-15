@@ -17,7 +17,8 @@ import type {
   Tool,
   ViewDoc,
 } from '../types/annotation';
-import { autoLayout } from '../core/autoLayout';
+import { planLayout, type Expand } from '../core/autoLayout';
+import { imageRectOf } from '../core/geometry';
 import { clampDpi, DPI_DEFAULT } from '../core/layoutCanvas';
 import type { ColorSwatch } from '../core/colorLibrary';
 import { emptyHistory, forget, popUndo, pushCreate, type History } from '../core/history';
@@ -106,7 +107,7 @@ export type Action =
   | { type: 'SWITCH_VIEW'; viewId: string }
   | { type: 'SET_TOOL'; tool: Tool }
   | { type: 'SET_VIEW'; view: Viewport }
-  | { type: 'CREATE_ANNOTATION'; annotation: Annotation }
+  | { type: 'CREATE_ANNOTATION'; annotation: Annotation; expand?: Expand }
   | {
       /** CLOWN 自动建标（Phase 2 D）：批量建标一次落位，不进入编辑态 */
       type: 'BULK_CREATE_ANNOTATIONS';
@@ -195,6 +196,29 @@ function mapAnnotations(state: AppState, fn: (a: Annotation) => Annotation | nul
 /** 当前视图标记（建标打标缺省值） */
 function activeLabel(state: AppState): string {
   return state.views.find((v) => v.id === state.activeViewId)?.label ?? DEFAULT_VIEW;
+}
+
+/**
+ * 画布按需扩展＋整体平移（ZWORK-34 全案基准，纯函数、幂等）：
+ * width += left+right、height += bottom；全体 anchor.x / cardPos.x / imageRect.x += left
+ * （整体平移，相对布局不变），列位再由调用方写入（planLayout / placeCardInColumn 输出即扩展前坐标）。
+ * expand 全 0 时原引用返回（幂等：二次执行结果不变）。
+ */
+export function applyExpand(scene: Scene, expand: Expand): Scene {
+  const { left, right, bottom } = expand;
+  if (!left && !right && !bottom) return scene;
+  const img = imageRectOf(scene);
+  return {
+    ...scene,
+    width: scene.width + left + right,
+    height: scene.height + bottom,
+    imageRect: { x: img.x + left, y: img.y, w: img.w, h: img.h },
+    annotations: scene.annotations.map((a) => ({
+      ...a,
+      anchor: { x: a.anchor.x + left, y: a.anchor.y },
+      cardPos: { x: a.cardPos.x + left, y: a.cardPos.y },
+    })),
+  };
 }
 
 function removeAnnotation(state: AppState, id: string): AppState {
@@ -303,22 +327,26 @@ export function reducer(state: AppState, action: Action): AppState {
       const annotation: Annotation = action.annotation.view
         ? action.annotation
         : { ...action.annotation, view: activeLabel(state) };
-      const next = mapScene(state, (s) => ({
-        ...s,
-        annotations: [...s.annotations, annotation],
-        selectedId: annotation.id,
-      }));
-      // 新打点自动收起正在编辑的卡片
-      const collapsedState = state.editingId
-        ? mapScene(next, (s) => ({
-            ...s,
-            annotations: s.annotations.map((a) =>
+      const next = mapScene(state, (s) => {
+        // 打点即入列（ZWORK-34 ④）：落位坐标为扩展前坐标，applyExpand 统一平移到位
+        let scene: Scene = {
+          ...s,
+          annotations: [...s.annotations, annotation],
+          selectedId: annotation.id,
+        };
+        // 新打点自动收起正在编辑的卡片
+        if (state.editingId) {
+          scene = {
+            ...scene,
+            annotations: scene.annotations.map((a) =>
               a.id === state.editingId ? { ...a, collapsed: true } : a,
             ),
-          }))
-        : next;
+          };
+        }
+        return action.expand ? applyExpand(scene, action.expand) : scene;
+      });
       return {
-        ...collapsedState,
+        ...next,
         editingId: annotation.id,
         previewId: null,
         history: pushCreate(state.history, annotation.id),
@@ -371,22 +399,25 @@ export function reducer(state: AppState, action: Action): AppState {
         a.id === action.id && !a.anchorLocked ? { ...a, anchor: action.pos } : a,
       );
     case 'AUTO_LAYOUT': {
-      // 一键整理（Phase 2 C）：纯函数排版，输出只取决于锚点/场景/模式（幂等）
+      // 一键整理（ZWORK-34 ③ 排版避让产品图）：planLayout 列排产品图两侧（纯函数、幂等），
+      // 落位写回后 applyExpand 按需扩展画布（整体平移，产品图区域绝不落卡）
       const mode = action.mode ?? 'dual';
       return mapScene(state, (s) => {
-        const positions = autoLayout(
+        const plan = planLayout(
           s.annotations.map((a) => ({ id: a.id, index: a.index, anchor: a.anchor })),
+          imageRectOf(s),
           { w: s.width, h: s.height },
           mode,
         );
-        return {
+        const placed: Scene = {
           ...s,
           layoutMode: mode,
           annotations: s.annotations.map((a) => {
-            const p = positions.get(a.id);
+            const p = plan.positions.get(a.id);
             return p ? { ...a, cardPos: p } : a;
           }),
         };
+        return applyExpand(placed, plan.expand);
       });
     }
     case 'EXPAND_ALL': {

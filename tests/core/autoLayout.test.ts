@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   autoLayout,
   buildAlignedLeader,
+  COLUMN_GAP,
+  columnRects,
+  NO_EXPAND,
+  planLayout,
   TIDY_MIN_DUAL_W,
+  type CanvasPlan,
   type LayoutItem,
 } from '../../src/core/autoLayout';
 import { buildLeader } from '../../src/core/geometry';
-import { placeCard, visibleFootprint } from '../../src/core/layout';
+import { placeCard, placeCardInColumn, visibleFootprint } from '../../src/core/layout';
 import {
   CARD_BADGE_SIZE,
   CARD_EDGE_MARGIN,
@@ -16,7 +21,7 @@ import {
   LEAD_OUT,
 } from '../../src/core/constants';
 import { badgeCenter } from '../../src/render/cardRenderer';
-import type { Annotation, Pt, Rect } from '../../src/types/annotation';
+import type { Annotation, Pt, Rect, Size } from '../../src/types/annotation';
 
 const BOUNDS = { w: 1600, h: 1200 };
 const M = CARD_EDGE_MARGIN;
@@ -264,13 +269,14 @@ describe('autoLayout · 多组标牌错位避让（ZWORK-26 对齐 ref-16）', (
     const pos = autoLayout(items, bounds, 'dual');
     const y1 = pos.get('c1')!.y;
     const y2 = pos.get('c2')!.y;
-    // 间距恰好让到 CARD_GAP；两卡对向各让一半（900/1000 锚点簇，期望位 776/876）
+    // 间距恰好让到 CARD_GAP；两卡对向各让一半（让位量 d = (卡高+间距−锚点距)/2，随 CARD_H 口径推导）
+    const d = (CARD_H + CARD_GAP - (items[1].anchor.y - items[0].anchor.y)) / 2;
     expect(y2 - (y1 + CARD_H)).toBeGreaterThanOrEqual(CARD_GAP);
-    expect(y1).toBeCloseTo(694, 6);
-    expect(y2).toBeCloseTo(958, 6);
-    // 位移对称：两卡中心各偏离锚点 82px（对向均摊）
-    expect(y1 + CARD_H / 2 - items[0].anchor.y).toBeCloseTo(-82, 6);
-    expect(y2 + CARD_H / 2 - items[1].anchor.y).toBeCloseTo(82, 6);
+    expect(y1).toBeCloseTo(items[0].anchor.y - CARD_H / 2 - d, 6);
+    expect(y2).toBeCloseTo(items[1].anchor.y - CARD_H / 2 + d, 6);
+    // 位移对称：两卡中心各偏离锚点 d px（对向均摊）
+    expect(y1 + CARD_H / 2 - items[0].anchor.y).toBeCloseTo(-d, 6);
+    expect(y2 + CARD_H / 2 - items[1].anchor.y).toBeCloseTo(d, 6);
   });
 
   it('密集锚点簇：错位后无重叠、间距 ≥ 16px、保持锚点序（引线不交叉的稳定序）', () => {
@@ -290,7 +296,8 @@ describe('autoLayout · 多组标牌错位避让（ZWORK-26 对齐 ref-16）', (
   });
 
   it('锚点拉开超过场景高：压缩富余间距回收，两贴边距不越界（回归 selftest-tidy 场景）', () => {
-    const bounds = { w: BOUNDS.w, h: 844 };
+    // 场景高取「放得下」下限：3 卡 × CARD_H ＋ 2 间距 ＋ 两贴边距（ZWORK-34 卡高 288 → 944）
+    const bounds = { w: BOUNDS.w, h: 3 * CARD_H + 2 * CARD_GAP + 2 * CARD_EDGE_MARGIN };
     const items: LayoutItem[] = [
       { id: 'f1', index: 1, anchor: { x: 457, y: 105.5 } },
       { id: 'f2', index: 2, anchor: { x: 457, y: 422 } },
@@ -306,7 +313,7 @@ describe('autoLayout · 多组标牌错位避让（ZWORK-26 对齐 ref-16）', (
   });
 
   it('下边界越界：压缩富余间距回收到边距内（放得下时两贴边距）', () => {
-    const bounds = { w: BOUNDS.w, h: 900 };
+    const bounds = { w: BOUNDS.w, h: 3 * CARD_H + 2 * CARD_GAP + 2 * CARD_EDGE_MARGIN };
     const items: LayoutItem[] = [
       { id: 'e1', index: 1, anchor: { x: 400, y: 300 } },
       { id: 'e2', index: 2, anchor: { x: 420, y: 330 } },
@@ -467,5 +474,230 @@ describe('visibleFootprint · P3 顺延避让按当前可见卡体/徽标态占�
       visibleFootprint(a),
     ]);
     expect(legacy.y).toBe(376 + CARD_H + CARD_GAP);
+  });
+});
+
+// ===== ZWORK-34 ③ 排版避让产品图（planLayout：列排产品图两侧） =====
+
+/** applyExpand 场景模拟（store.applyExpand 同口径）：left 整体平移，right/bottom 外扩 */
+function expandSim(
+  items: LayoutItem[],
+  imageRect: Rect,
+  bounds: Size,
+  plan: CanvasPlan,
+): { items: LayoutItem[]; imageRect: Rect; bounds: Size } {
+  const dx = plan.expand.left;
+  return {
+    items: items.map((it) => ({ ...it, anchor: { x: it.anchor.x + dx, y: it.anchor.y } })),
+    imageRect: { ...imageRect, x: imageRect.x + dx },
+    bounds: {
+      w: bounds.w + plan.expand.left + plan.expand.right,
+      h: bounds.h + plan.expand.bottom,
+    },
+  };
+}
+
+describe('ZWORK-34 ③ planLayout · 卡体×产品图零重叠（宽/窄/高图三场景）', () => {
+  const SCENARIOS: Array<{ name: string; bounds: Size; imageRect: Rect }> = [
+    // 宽图：产品图几乎满幅（列带落在图外 → 按需扩画布）
+    { name: '宽图', bounds: { w: 1600, h: 900 }, imageRect: { x: 0, y: 0, w: 1600, h: 900 } },
+    // 窄图：居中小图（两侧列自然落在界内）
+    { name: '窄图', bounds: { w: 1600, h: 900 }, imageRect: { x: 500, y: 150, w: 600, h: 600 } },
+    // 高图：竖长图（列贴图左右缘，纵向堆叠溢出 → expand.bottom）
+    { name: '高图', bounds: { w: 1200, h: 800 }, imageRect: { x: 380, y: 0, w: 440, h: 800 } },
+  ];
+
+  for (const s of SCENARIOS) {
+    it(`${s.name}：卡体×产品图求交为零、列分居图两侧、扩展后全卡在界内、幂等`, () => {
+      // 锚点撒在产品图左半 / 右半（含贴边），卡片自动分列
+      const items: LayoutItem[] = [0, 1, 2, 3, 4, 5].map((i) => ({
+        id: `a${i + 1}`,
+        index: i + 1,
+        anchor: {
+          x: s.imageRect.x + (i % 2 === 0 ? 0.2 : 0.8) * s.imageRect.w,
+          y: s.imageRect.y + ((i * 0.17 + 0.05) % 1) * s.imageRect.h,
+        },
+      }));
+      const plan = planLayout(items, s.imageRect, s.bounds, 'dual');
+      expect(plan.positions.size).toBe(6);
+
+      const img = s.imageRect;
+      for (const it of items) {
+        const p = plan.positions.get(it.id)!;
+        const card: Rect = { x: p.x, y: p.y, w: CARD_W, h: CARD_H };
+        // 卡体×产品图求交为零（列带构造保证 + 锚点按图中线分组）
+        expect(overlaps(card, img)).toBe(false);
+        // 列位严格分居图两侧
+        expect(p.x + CARD_W <= img.x || p.x >= img.x + img.w).toBe(true);
+      }
+
+      // 扩展后（applyExpand 同口径）全部卡落在界内含边距
+      const dx = plan.expand.left;
+      const bounds2 = {
+        w: s.bounds.w + plan.expand.left + plan.expand.right,
+        h: s.bounds.h + plan.expand.bottom,
+      };
+      for (const p of plan.positions.values()) {
+        expect(p.x + dx).toBeGreaterThanOrEqual(CARD_EDGE_MARGIN);
+        expect(p.x + dx + CARD_W).toBeLessThanOrEqual(bounds2.w - CARD_EDGE_MARGIN);
+        expect(p.y + CARD_H).toBeLessThanOrEqual(bounds2.h - CARD_EDGE_MARGIN);
+      }
+
+      // 幂等：applyExpand 后复算 expand 全 0、结果不变（整体平移 dx）
+      const after = expandSim(items, s.imageRect, s.bounds, plan);
+      const again = planLayout(after.items, after.imageRect, after.bounds, 'dual');
+      expect(again.expand).toEqual(NO_EXPAND);
+      for (const it of items) {
+        expect(again.positions.get(it.id)).toEqual({
+          x: plan.positions.get(it.id)!.x + dx,
+          y: plan.positions.get(it.id)!.y,
+        });
+      }
+    });
+  }
+});
+
+describe('ZWORK-34 ③ planLayout / columnRects · 列几何与扩展量口径', () => {
+  it('columnRects：左列右缘贴图左缘以左、右列左缘贴图右缘以右（间距 COLUMN_GAP）', () => {
+    const img = { x: 360, y: 40, w: 800, h: 600 };
+    const { leftX, rightX } = columnRects(img, 'dual');
+    expect(leftX).toBe(img.x - COLUMN_GAP - CARD_W);
+    expect(rightX).toBe(img.x + img.w + COLUMN_GAP);
+    expect(leftX + CARD_W).toBeLessThanOrEqual(img.x);
+    expect(rightX).toBeGreaterThanOrEqual(img.x + img.w);
+  });
+
+  it('产品图满幅（导入即此值）：左右各扩 CARD_EDGE_MARGIN + CARD_W + COLUMN_GAP', () => {
+    const imageRect = { x: 0, y: 0, w: 1600, h: 1200 };
+    const plan = planLayout(sixCardItems(), imageRect, { w: 1600, h: 1200 }, 'dual');
+    expect(plan.expand.left).toBe(CARD_EDGE_MARGIN + CARD_W + COLUMN_GAP);
+    expect(plan.expand.right).toBe(CARD_EDGE_MARGIN + CARD_W + COLUMN_GAP);
+    expect(plan.expand.bottom).toBe(0);
+  });
+
+  it('单列模式（left / right）：全部卡片堆入指定列；surround 暂按 dual 处理', () => {
+    const img = { x: 360, y: 0, w: 880, h: 1200 };
+    const bounds = { w: 1600, h: 1200 };
+    for (const [mode, colX] of [
+      ['left', img.x - COLUMN_GAP - CARD_W],
+      ['right', img.x + img.w + COLUMN_GAP],
+    ] as const) {
+      const plan = planLayout(sixCardItems(), img, bounds, mode);
+      expect(plan.positions.size).toBe(6);
+      for (const p of plan.positions.values()) expect(p.x).toBe(colX);
+    }
+    const dual = planLayout(sixCardItems(), img, bounds, 'dual');
+    const surround = planLayout(sixCardItems(), img, bounds, 'surround');
+    expect([...surround.positions.entries()]).toEqual([...dual.positions.entries()]);
+  });
+
+  it('单列放不下（高图窄列溢出底部）：expand.bottom 报扩展量，扩展后复算归零', () => {
+    const img = { x: 380, y: 0, w: 440, h: 800 };
+    const bounds = { w: 1200, h: 800 };
+    const items: LayoutItem[] = [0, 1, 2, 3, 4, 5].map((i) => ({
+      id: `a${i + 1}`,
+      index: i + 1,
+      anchor: { x: img.x + 100, y: 100 + i * 60 },
+    }));
+    const plan = planLayout(items, img, bounds, 'left');
+    expect(plan.expand.bottom).toBeGreaterThan(0);
+    const after = expandSim(items, img, bounds, plan);
+    const again = planLayout(after.items, after.imageRect, after.bounds, 'left');
+    expect(again.expand).toEqual(NO_EXPAND);
+  });
+
+  it('空输入返回空计划（expand 全 0）', () => {
+    const plan = planLayout([], { x: 0, y: 0, w: 1600, h: 1200 }, { w: 1600, h: 1200 }, 'dual');
+    expect(plan.positions.size).toBe(0);
+    expect(plan.expand).toEqual(NO_EXPAND);
+  });
+});
+
+describe('ZWORK-34 ④ placeCardInColumn · 打点即入列', () => {
+  const img = { x: 400, y: 0, w: 800, h: 800 };
+  const LEFT_X = img.x - COLUMN_GAP - CARD_W;
+  const RIGHT_X = img.x + img.w + COLUMN_GAP;
+
+  it('锚点图左半 → 左列、右半 → 右列；y 自 anchor.y − CARD_H/2 起（引线水平）', () => {
+    const bounds = { w: 1600, h: 1200 };
+    const l = placeCardInColumn({ x: 500, y: 400 }, img, bounds, [], 'dual');
+    expect(l.rect).toEqual({ x: LEFT_X, y: 400 - CARD_H / 2, w: CARD_W, h: CARD_H });
+    const r = placeCardInColumn({ x: 1100, y: 400 }, img, bounds, [], 'dual');
+    expect(r.rect).toEqual({ x: RIGHT_X, y: 400 - CARD_H / 2, w: CARD_W, h: CARD_H });
+    expect(l.expand).toEqual(NO_EXPAND);
+    expect(r.expand).toEqual(NO_EXPAND);
+  });
+
+  it('落位卡体×产品图求交为零（列带构造保证）', () => {
+    const bounds = { w: 1600, h: 1200 };
+    for (const anchor of [
+      { x: img.x, y: 20 },
+      { x: img.x + img.w, y: 780 },
+      { x: img.x + img.w / 2, y: 400 },
+    ]) {
+      const { rect } = placeCardInColumn(anchor, img, bounds, [], 'dual');
+      expect(overlaps(rect, img)).toBe(false);
+    }
+  });
+
+  it('TC-07 顺延：同列占位纵向过近时向下顺延至间距 ≥ CARD_GAP（只增不重排）', () => {
+    const bounds = { w: 1600, h: 1200 };
+    const occupied = [
+      { x: LEFT_X, y: 300, w: CARD_W, h: CARD_H },
+      { x: RIGHT_X, y: 100, w: CARD_W, h: CARD_H },
+    ];
+    const { rect } = placeCardInColumn({ x: 500, y: 400 }, img, bounds, occupied, 'dual');
+    // 左列占位 300..588 → 新卡顺延到 588 + CARD_GAP
+    expect(rect.x).toBe(LEFT_X);
+    expect(rect.y).toBe(300 + CARD_H + CARD_GAP);
+  });
+
+  it('同列顺延超出底部 → 溢到对列空位（不扩画布）', () => {
+    // 左列被占到中下部：顺延后越底；右列空位放得下 → 溢到右列
+    const bounds = { w: 1600, h: 900 };
+    const occupied = [{ x: LEFT_X, y: 400, w: CARD_W, h: CARD_H }];
+    const anchor = { x: 500, y: 630 };
+    const yStart = Math.max(CARD_EDGE_MARGIN, anchor.y - CARD_H / 2);
+    const { rect, expand } = placeCardInColumn(anchor, img, bounds, occupied, 'dual');
+    expect(rect.x).toBe(RIGHT_X);
+    expect(rect.y).toBe(yStart);
+    expect(expand).toEqual(NO_EXPAND);
+  });
+
+  it('两列皆满则 expand.bottom 向下扩展（不弹提示，不移动既有卡片）', () => {
+    const bounds = { w: 1600, h: 800 };
+    const yStart = Math.max(CARD_EDGE_MARGIN, 700 - CARD_H / 2);
+    const occupied = [
+      { x: LEFT_X, y: yStart, w: CARD_W, h: CARD_H },
+      { x: RIGHT_X, y: yStart, w: CARD_W, h: CARD_H },
+    ];
+    const { rect, expand } = placeCardInColumn({ x: 500, y: 700 }, img, bounds, occupied, 'dual');
+    // 首选左列：顺延到占位下方，底部放不下、对列同满 → expand.bottom = 超出量（含下边距）
+    expect(rect.x).toBe(LEFT_X);
+    expect(rect.y).toBe(yStart + CARD_H + CARD_GAP);
+    expect(expand.bottom).toBe(rect.y + CARD_H + CARD_EDGE_MARGIN - bounds.h);
+    expect(expand.bottom).toBeGreaterThan(0);
+    // 占位不动（只增不重排）
+    expect(occupied[0].y).toBe(yStart);
+  });
+
+  it('列带落在界外（产品图满幅）：expand.left/right 报扩展量，卡体仍不压图', () => {
+    const full = { x: 0, y: 0, w: 1600, h: 800 };
+    const { rect, expand } = placeCardInColumn({ x: 400, y: 400 }, full, { w: 1600, h: 800 }, [], 'dual');
+    expect(rect.x).toBe(-COLUMN_GAP - CARD_W);
+    expect(expand.left).toBe(CARD_EDGE_MARGIN + CARD_W + COLUMN_GAP);
+    expect(expand.right).toBe(CARD_EDGE_MARGIN + CARD_W + COLUMN_GAP);
+    expect(overlaps(rect, full)).toBe(false);
+  });
+
+  it('left / right 单列模式：整卡入指定列', () => {
+    const bounds = { w: 1600, h: 1200 };
+    for (const [mode, colX] of [
+      ['left', LEFT_X],
+      ['right', RIGHT_X],
+    ] as const) {
+      const { rect } = placeCardInColumn({ x: 1200, y: 400 }, img, bounds, [], mode);
+      expect(rect.x).toBe(colX);
+    }
   });
 });

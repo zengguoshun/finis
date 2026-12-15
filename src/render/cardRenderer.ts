@@ -195,15 +195,26 @@ export function drawCard(
   ctx.fillText('×', dotX - DOT_D / 2 - 13, dotY + 0.5);
   ctx.textAlign = 'left';
 
-  // 字段四行（C/M/F/N 1:1 映射，拍板③）
+  // 字段五行（部件名称 P ＋ C/M/F/N，ZWORK-34 ① 部件名称行）
   const bodyTop = y + CARD_HEAD_H + CARD_BODY_PAD;
   const prefixX = x + 12;
   const contentX = x + 12 + FIELD_PREFIX_W;
   const contentW = CARD_W - 12 - 12 - FIELD_PREFIX_W;
   const rowY = (i: number) => bodyTop + i * (CARD_ROW_H + CARD_ROW_GAP) + FIELD_H / 2;
 
+  // P 行：部件名称（ZWORK-34 ①，前缀 P: 见拍板 C2 推荐值）
+  drawPrefix(ctx, prefixX, rowY(0), 'P');
+  ctx.font = `400 12px ${FONT_STACK}`;
+  ctx.fillStyle = a.partName ? COLOR.ink1 : COLOR.ink3;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    fitText(ctx, a.partName || '点击输入部件名称', contentW),
+    contentX,
+    rowY(0) + 0.5,
+  );
+
   // C 行：[色名段] · sRGB HEX [值]（8 行映射 #4）
-  drawPrefix(ctx, prefixX, rowY(0), 'C');
+  drawPrefix(ctx, prefixX, rowY(1), 'C');
   const nameSeg = colorLabelText(a);
   const isPlaceholder = nameSeg === CNAME_PLACEHOLDER;
   const sep = ' · sRGB HEX ';
@@ -216,13 +227,13 @@ export function drawCard(
   const nameW = ctx.measureText(nameText).width;
   ctx.fillStyle = isPlaceholder ? COLOR.ink3 : COLOR.ink1;
   ctx.textBaseline = 'middle';
-  ctx.fillText(nameText, contentX, rowY(0) + 0.5);
+  ctx.fillText(nameText, contentX, rowY(1) + 0.5);
   ctx.fillStyle = COLOR.ink2;
   ctx.font = `400 11px ${FONT_MONO}`;
-  ctx.fillText(sep, contentX + nameW, rowY(0) + 0.5);
+  ctx.fillText(sep, contentX + nameW, rowY(1) + 0.5);
   ctx.fillStyle = COLOR.ink1;
   ctx.font = `500 12px ${FONT_MONO}`;
-  ctx.fillText(a.color.hex, contentX + nameW + sepW, rowY(0) + 0.5);
+  ctx.fillText(a.color.hex, contentX + nameW + sepW, rowY(1) + 0.5);
 
   // M / F / N 行（8 行映射 #5–#7）
   const rows: Array<[string, string, string]> = [
@@ -231,11 +242,11 @@ export function drawCard(
     ['N', a.note, '如 控制色差 ΔE≤1.0'],
   ];
   rows.forEach(([letter, value, ph], i) => {
-    drawPrefix(ctx, prefixX, rowY(i + 1), letter);
+    drawPrefix(ctx, prefixX, rowY(i + 2), letter);
     ctx.font = `400 12px ${FONT_STACK}`;
     ctx.fillStyle = value ? COLOR.ink1 : COLOR.ink3;
     ctx.textBaseline = 'middle';
-    ctx.fillText(fitText(ctx, value || ph, contentW), contentX, rowY(i + 1) + 0.5);
+    ctx.fillText(fitText(ctx, value || ph, contentW), contentX, rowY(i + 2) + 0.5);
   });
 
   // 脚部按钮

@@ -10,6 +10,7 @@ import { useAppDispatch, useAppState } from './state/store';
 import { loadImageFile, validateFile } from './utils/file';
 import { buildClownAnnotations, segmentClown } from './core/clown';
 import { autoLayout } from './core/autoLayout';
+import { imageRectOf } from './core/geometry';
 import { isTypingTarget, isUndoHotkey } from './core/hotkeys';
 import { nextViewLabel } from './core/multiView';
 import { TOOLBAR_H } from './core/constants';
@@ -147,6 +148,8 @@ export default function App() {
         if (scene) {
           const annotations = buildClownAnnotations(img.sampleData, regions, {
             fitScale: scene.fitScale,
+            // 产品图原点（ZWORK-34）：扩画布后锚点仍映射到产品图同位点
+            origin: { x: imageRectOf(scene).x, y: imageRectOf(scene).y },
             bounds: { w: scene.width, h: scene.height },
             nextIndex: state.nextIndex,
           });
@@ -200,6 +203,14 @@ export default function App() {
       snapshot: () => ({
         count: state.scene?.annotations.length ?? 0,
         fitScale: state.scene?.fitScale ?? 0,
+        // 工作画布与产品图矩形（ZWORK-34 自测断言：卡体×产品图零交 / 列位 / 扩展量）
+        scene: state.scene
+          ? {
+              width: state.scene.width,
+              height: state.scene.height,
+              imageRect: imageRectOf(state.scene),
+            }
+          : null,
         selectedId: state.scene?.selectedId ?? null,
         previewId: state.previewId,
         editingId: state.editingId,
@@ -219,6 +230,9 @@ export default function App() {
           anchor: { x: a.anchor.x, y: a.anchor.y },
           cardPos: { x: a.cardPos.x, y: a.cardPos.y },
           hex: a.color.hex,
+          partName: a.partName ?? '',
+          colorName: a.colorName ?? null,
+          colorCode: a.colorCode ?? null,
           view: a.view ?? null,
           anchorLocked: a.anchorLocked === true,
         })),

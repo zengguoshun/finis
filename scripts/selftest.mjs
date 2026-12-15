@@ -12,14 +12,12 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
+import { makeMapper } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
 mkdirSync(outDir, { recursive: true });
 
-const TOOLBAR_H = 56;
-const NAT_W = 1600;
-const NAT_H = 1200;
 const PORT = 5173;
 const URL = `http://localhost:${PORT}`;
 
@@ -77,29 +75,33 @@ async function main() {
     console.log('[3/6] 导入产品图成功（拖拽区消失，画布显示图片）');
 
     // 4. 打点取色 + 标注卡 + 引线
-    const fitScale = Math.min(1440 / NAT_W, (900 - TOOLBAR_H) / NAT_H, 1);
-    const sceneW = NAT_W * fitScale;
-    const sceneH = NAT_H * fitScale;
-    // 居中口径按 .stage 实测（Phase 3 集成：右侧停靠面板后舞台宽 ≠ 窗口宽）
-    const stageBox = await page.locator('.stage').boundingBox();
-    const zoom = Math.min(stageBox.width / sceneW, stageBox.height / sceneH, 1);
-    const offsetX = stageBox.x + (stageBox.width - sceneW * zoom) / 2;
-    const offsetY = stageBox.y + (stageBox.height - sceneH * zoom) / 2;
+    // ZWORK-34：打点即入列把卡片排到产品图两侧列、画布按需扩展并自动「适应窗口」——
+    // 导入时算好的静态视图值（zoom/pan/原点）建标后即失效，坐标改用实时映射
+    //（每次点击前重读 __CMF_TEST__ 快照，见 scripts/lib/live-screen.mjs）
+    const { snap, toScreen } = makeMapper(page);
 
-    // 产品色块中心（800,600）的屏幕坐标
-    const px = offsetX + 800 * fitScale * zoom;
-    const py = offsetY + 600 * fitScale * zoom;
-    await page.mouse.click(px, py);
+    // 产品色块中心（800,600）的屏幕坐标（实时现算）
+    const pt = await toScreen(800, 600);
+    await page.mouse.click(pt.x, pt.y);
     await page.waitForSelector('.anno-card', { timeout: 5000 });
 
     const hex = await page.inputValue('.anno-card .hex');
     assert(hex === '#6E7F93', `打点取色 HEX 正确（${hex} = #6E7F93，3×3 均色）`);
 
     // C 行：[色名段] · sRGB HEX [值]（视觉规范 2.0 · ZWORK-16；HEX 值在输入框，上一条已断言）
+    // ZWORK-34 ②：色名由文本段改为可编辑 input（placeholder「未命名色」），
+    // 断言从「textContent 含未命名色」改为「色名输入框占位符 = 未命名色」，语义不变
     const cseg = await page.textContent('.anno-card .cseg');
     assert(
-      cseg.includes('sRGB HEX') && cseg.includes('未命名色'),
+      cseg.includes('sRGB HEX'),
       `C 行「色名 · sRGB HEX · 值」并列（${cseg.trim().replace(/\s+/g, ' ')}）`,
+    );
+    const cNamePlaceholder = await page
+      .locator('.anno-card .cseg input.field.plain')
+      .getAttribute('placeholder');
+    assert(
+      cNamePlaceholder === '未命名色',
+      `C 行色名为可编辑输入框（placeholder「${cNamePlaceholder}」）`,
     );
 
     await page.waitForTimeout(300);
@@ -118,8 +120,9 @@ async function main() {
     });
     assert(canvasOk, '场景画布已渲染（产品图 → 引线 → 卡片 → 锚点同源绘制）');
 
-    // 悬停留出放大镜后截图（含 引线/卡片/锚点/放大镜）
-    await page.mouse.move(px - 320, py + 200);
+    // 悬停留出放大镜后截图（含 引线/卡片/锚点/放大镜）；基准点实时现算（建标后视图已变）
+    const hoverA = await toScreen(800, 600);
+    await page.mouse.move(hoverA.x - 320, hoverA.y + 200);
     await page.waitForTimeout(150);
     await page.screenshot({ path: join(outDir, 'selftest-app.png') });
     console.log('[4/6] 打点取色 + 标注卡 + 折线引线 OK（截图 out/selftest-app.png）');
@@ -146,7 +149,8 @@ async function main() {
       return n;
     });
     assert(leaderPixels > 20, `折线引线已绘制且拖卡后跟随重算（引线像素 ${leaderPixels}）`);
-    await page.mouse.move(px - 320, py + 200);
+    const hoverB = await toScreen(800, 600);
+    await page.mouse.move(hoverB.x - 320, hoverB.y + 200);
     await page.screenshot({ path: join(outDir, 'selftest-drag.png') });
 
     // 5. 导出 2x PNG
@@ -162,8 +166,11 @@ async function main() {
     const exportPath = join(outDir, 'export-2x.png');
     await download.saveAs(exportPath);
     const size = pngSize(exportPath);
-    const expW = Math.round(sceneW * 2);
-    const expH = Math.round(sceneH * 2);
+    // ZWORK-34：导出范围 = 画布（scene.width/height），建标落列后画布已按需扩展、内容整体平移——
+    // 期望值取快照现算，不再用导入时静态 sceneW/sceneH
+    const sExp = await snap();
+    const expW = Math.round(sExp.scene.width * 2);
+    const expH = Math.round(sExp.scene.height * 2);
     assert(
       size.width === expW && size.height === expH,
       `导出 2x PNG 分辨率 = 画布显示尺寸 × 2（${size.width}×${size.height}，期望 ${expW}×${expH}）`,

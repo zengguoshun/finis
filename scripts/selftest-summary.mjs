@@ -77,17 +77,19 @@ async function main() {
       if (!b) throw new Error('舞台不可见');
       return b;
     };
-    /** 自然像素 → 屏幕（page 坐标） */
+    /** 自然像素 → 屏幕（实时：ZWORK-34 打点落列会扩画布＋自适应，静态视图值失效；
+     *  产品图矩形原点 + fitScale → 场景坐标，再 × zoom + pan） */
     const toScreenNow = async ([ix, iy]) => {
       const s = await snap();
       const b = await stageBox();
+      const img = s.scene?.imageRect ?? { x: 0, y: 0 };
       return {
-        x: b.x + ix * s.fitScale * s.view.zoom + s.view.pan.x,
-        y: b.y + iy * s.fitScale * s.view.zoom + s.view.pan.y,
+        x: b.x + (img.x + ix * s.fitScale) * s.view.zoom + s.view.pan.x,
+        y: b.y + (img.y + iy * s.fitScale) * s.view.zoom + s.view.pan.y,
       };
     };
 
-    /** 打点＋填 C/M/F/N 后收卡：返回卡片实值（表格一致性比对基准） */
+    /** 打点＋填 P/C/M/F/N 后收卡：返回卡片实值（表格一致性比对基准） */
     const addAnnotation = async (nat, tag) => {
       const p = await toScreenNow(nat);
       await page.mouse.click(p.x, p.y);
@@ -98,10 +100,24 @@ async function main() {
       await page.keyboard.type(`工艺 ${tag}`);
       await page.keyboard.press('Tab');
       await page.keyboard.type(`备注 ${tag}`);
+      // ZWORK-34 ①②：部件名称行 / 颜色名可编辑（卡片输入 → 汇总表双向同步；HEX 不动）
+      const partName = `部件 ${tag}`;
+      const colorName = tag === '1' ? '深海蓝' : `色名 ${tag}`;
+      await page.fill('.anno-card:not(.preview) input[placeholder="点击输入部件名称"]', partName);
+      await page.fill('.anno-card:not(.preview) input[placeholder="未命名色"]', colorName);
+      const hexAfter = await page.inputValue('.anno-card:not(.preview) .field.hex');
+      assert(hexAfter === hex, `#${tag} 改色名「${colorName}」不动 HEX（${hex}）`);
       await page.keyboard.press('Escape'); // 收起编辑卡（不留覆盖层遮挡下一次打点）
       await page.waitForTimeout(150);
       await page.mouse.move(6, 6);
-      return { hex, material: `材料 ${tag}`, process: `工艺 ${tag}`, note: `备注 ${tag}` };
+      return {
+        hex,
+        partName,
+        colorName,
+        material: `材料 ${tag}`,
+        process: `工艺 ${tag}`,
+        note: `备注 ${tag}`,
+      };
     };
 
     // 3. 打 8 个点并填卡片字段（每行先右后左）
@@ -133,13 +149,13 @@ async function main() {
       const vw = (await row.locator('.sm-view').textContent())?.trim();
       assert(
         idx === String(i + 1) &&
-          part === '—' &&
-          cname === '未命名色' &&
+          part === expected[i].partName &&
+          cname === expected[i].colorName &&
           chex === expected[i].hex &&
           mat === expected[i].material &&
           pro === expected[i].process &&
           vw === 'P1',
-        `行 ${i + 1} 与卡片一致（#${idx} 颜色 ${cname} ${chex} · ${mat} · ${pro} · ${vw}）`,
+        `行 ${i + 1} 与卡片一致（#${idx} ${part} / ${cname} ${chex} · ${mat} · ${pro} · ${vw}）`,
       );
     }
     await page.screenshot({ path: join(outDir, 'selftest-summary-table.png') });

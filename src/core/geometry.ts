@@ -11,6 +11,19 @@ export function sceneToImage(p: Pt, fitScale: number): Pt {
   return { x: p.x / fitScale, y: p.y / fitScale };
 }
 
+/**
+ * 产品图矩形（ZWORK-34）：缺省 = 全幅画布（导入即此值，旧数据兼容）。
+ * 列几何 / 取色换算 / 百分比坐标唯一口径。
+ */
+export function imageRectOf(s: { width: number; height: number; imageRect?: Rect }): Rect {
+  return s.imageRect ?? { x: 0, y: 0, w: s.width, h: s.height };
+}
+
+/** 场景坐标 → 产品图内坐标（减产品图原点；扩画布整体平移后取色 / 放大镜不漂） */
+export function sceneToImageLocal(p: Pt, imageRect: Rect): Pt {
+  return { x: p.x - imageRect.x, y: p.y - imageRect.y };
+}
+
 export interface Leader {
   /** ZWORK-27 斜角口径（单转折 3 点）：P0 锚点圆心 / P1 转折点 / P2 卡片侧端点（＝边缘编号圆徽圆心） */
   points: [Pt, Pt, Pt];

@@ -11,15 +11,13 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
+import { makeMapper } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
 const videoDir = join(outDir, 'demo-video');
 mkdirSync(videoDir, { recursive: true });
 
-const TOOLBAR_H = 56;
-const NAT_W = 1600;
-const NAT_H = 1200;
 const PORT = 5193;
 const URL = `http://localhost:${PORT}`;
 const FFMPEG = join(process.env.LOCALAPPDATA ?? '', 'ms-playwright', 'ffmpeg-1013', 'ffmpeg-win64.exe');
@@ -70,20 +68,10 @@ async function main() {
     await sleep(2500);
     console.log('[3/7] 导入产品图完成');
 
-    // 场景 → 屏幕换算（与 selftest-tidy 同口径）
-    const fitScale = Math.min(1440 / NAT_W, (900 - TOOLBAR_H) / NAT_H, 1);
-    const sceneW = NAT_W * fitScale;
-    const sceneH = NAT_H * fitScale;
-    const stageBox = await page.locator('.stage').boundingBox();
-    const zoom = Math.min(stageBox.width / sceneW, stageBox.height / sceneH, 1);
-    const panX = stageBox.x + (stageBox.width - sceneW * zoom) / 2;
-    const panY = stageBox.y + (stageBox.height - sceneH * zoom) / 2;
-    const toScreen = (ix, iy) => ({
-      x: panX + ix * fitScale * zoom,
-      y: panY + iy * fitScale * zoom,
-    });
+    // 产品图自然像素 → 屏幕坐标，实时映射（ZWORK-34：打点即入列扩画布＋自适应，静态视图值失效）
+    const { toScreen } = makeMapper(page);
     const clickAt = async (ix, iy, pause = 900) => {
-      const p = toScreen(ix, iy);
+      const p = await toScreen(ix, iy);
       await page.mouse.move(p.x, p.y, { steps: 8 });
       await page.mouse.click(p.x, p.y);
       await sleep(pause);
@@ -119,8 +107,8 @@ async function main() {
     // 框选均值取色 → 新建标注
     await page.click('.toolbar >> text=框选');
     await sleep(600);
-    const b0 = toScreen(350, 350);
-    const b1 = toScreen(520, 470);
+    const b0 = await toScreen(350, 350);
+    const b1 = await toScreen(520, 470);
     await page.mouse.move(b0.x, b0.y, { steps: 6 });
     await page.mouse.down();
     await page.mouse.move(b1.x, b1.y, { steps: 12 });

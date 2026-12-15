@@ -14,6 +14,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
 import { makeClownImage } from './make-clown-image.mjs';
+import { makeMapper } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
@@ -54,18 +55,6 @@ async function pickFile(page, buttonText, filePath) {
   await chooser.setFiles(filePath);
 }
 
-const snap = (page) => page.evaluate(() => window.__CMF_TEST__.snapshot());
-
-/** 场景坐标 → 屏幕坐标（与 selftest-multiview 同口径） */
-async function toScreen(page, scenePt) {
-  const s = await snap(page);
-  const stage = await page.locator('.stage').boundingBox();
-  return {
-    x: stage.x + scenePt.x * s.view.zoom + s.view.pan.x,
-    y: stage.y + scenePt.y * s.view.zoom + s.view.pan.y,
-  };
-}
-
 async function downloadAs(page, trigger, path) {
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 60000 }),
@@ -93,22 +82,26 @@ async function main() {
     browser = await chromium.launch({ channel: 'msedge', headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
+    // 实时屏幕映射（ZWORK-34）：打点即入列会按需扩展画布＋自动「适应窗口」，静态视图值失效，
+    // 每次点击前现算（toScreen = 产品图自然像素 → page 坐标）
+    const { snap, toScreen } = makeMapper(page);
     await page.goto(URL);
     console.log('[2/6] dev server 就绪');
 
-    // 1. 导入 P1 打 4 点（#1-#4）；添加 P2 打 1 点（#5）
+    // 1. 导入 P1 打 4 点（#1-#4）；添加 P2 打 1 点（#5）；打点坐标为产品图自然像素，逐点现算映射
     await pickFile(page, '导入图片', img1);
     await page.waitForSelector('.drop', { state: 'detached', timeout: 10000 });
     await page.waitForSelector('.view-bar', { timeout: 5000 });
-    for (const p of [
-      { x: 300, y: 300 },
-      { x: 600, y: 300 },
-      { x: 300, y: 600 },
-      { x: 600, y: 600 },
+    for (const [ix, iy] of [
+      [300, 300],
+      [600, 300],
+      [300, 600],
+      [600, 600],
     ]) {
-      const s = await toScreen(page, p);
-      await page.mouse.click(s.x, s.y);
+      const pt = await toScreen(ix, iy);
+      await page.mouse.click(pt.x, pt.y);
       await page.keyboard.press('Escape');
+      await page.waitForTimeout(150); // 扩展＋「适应窗口」落定后再算下一点
     }
     await pickFile(page, '＋ 视图', img2);
     await page.waitForFunction(
@@ -116,10 +109,12 @@ async function main() {
       undefined,
       { timeout: 15000 },
     );
-    const p2 = await toScreen(page, { x: 400, y: 400 });
+    await page.waitForTimeout(300); // P2 首显「适应窗口」落定（各视图各自 imageRect / view）
+    const p2 = await toScreen(400, 400);
     await page.mouse.click(p2.x, p2.y);
     await page.keyboard.press('Escape');
-    const s = await snap(page);
+    await page.waitForTimeout(150);
+    const s = await snap();
     assert(
       s.views.map((v) => v.indexes.length).join(',') === '4,1',
       `两视图标注就绪（P1 4 条 / P2 1 条：${s.views.map((v) => v.indexes.length).join(',')}）`,

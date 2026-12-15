@@ -16,8 +16,8 @@ export const CARD_FOOT_H = 44;
 export const CARD_ROW_H = 32;
 export const CARD_ROW_GAP = 8;
 export const CARD_BODY_PAD = 12;
-/** 4 行字段（C/M/F/N）+ 3 个行间距 + 上下内边距 */
-export const CARD_BODY_H = CARD_BODY_PAD * 2 + CARD_ROW_H * 4 + CARD_ROW_GAP * 3;
+/** 5 行字段（部件名称 P / C/M/F/N，ZWORK-34 ①）+ 4 个行间距 + 上下内边距 */
+export const CARD_BODY_H = CARD_BODY_PAD * 2 + CARD_ROW_H * 5 + CARD_ROW_GAP * 4;
 export const CARD_H = CARD_HEAD_H + CARD_BODY_H + CARD_FOOT_H;
 /** 收起态徽标 */
 export const CARD_BADGE_SIZE = 28;

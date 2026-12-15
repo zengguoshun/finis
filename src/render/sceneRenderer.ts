@@ -10,7 +10,7 @@ import {
   LEADER_W_ACTIVE,
 } from '../core/constants';
 import { buildAlignedLeader } from '../core/autoLayout';
-import { buildLeader } from '../core/geometry';
+import { buildLeader, imageRectOf } from '../core/geometry';
 import type { PageFrame } from '../core/layoutCanvas';
 import { cardRect, collapsedBadgeRect, drawCard, drawCollapsedBadge } from './cardRenderer';
 
@@ -145,7 +145,9 @@ export function renderScene(
   }
 
   if (opts.include.image && scene.bitmap) {
-    ctx.drawImage(scene.bitmap, 0, 0, scene.width, scene.height);
+    // 产品图矩形（ZWORK-34）：工作画布＝导出范围，产品图不再恒等于全幅（缺省全幅，旧口径恒等）
+    const img = imageRectOf(scene);
+    ctx.drawImage(scene.bitmap, img.x, img.y, img.w, img.h);
   }
 
   const anns = scene.annotations;

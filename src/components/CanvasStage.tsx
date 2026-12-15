@@ -8,8 +8,8 @@ import {
 import { useAppDispatch, useAppState } from '../state/store';
 import { renderScene } from '../render/sceneRenderer';
 import { cardRect, collapsedBadgeRect } from '../render/cardRenderer';
-import { cardEdgeFacing } from '../core/geometry';
-import { placeCard, visibleFootprint } from '../core/layout';
+import { cardEdgeFacing, imageRectOf, sceneToImageLocal } from '../core/geometry';
+import { placeCardInColumn, visibleFootprint } from '../core/layout';
 import { rgbToHex } from '../core/color';
 import {
   centerViewOn,
@@ -30,7 +30,6 @@ import {
 import {
   ANCHOR_R,
   CARD_HEAD_H,
-  CARD_H,
   CARD_W,
   LOUPE_OFFSET,
   LOUPE_SIZE,
@@ -38,7 +37,7 @@ import {
 import { DEFAULT_VIEW } from '../core/summaryTable';
 import { meanColor } from '../core/color';
 import { sceneToImage } from '../core/geometry';
-import type { Annotation, Pt, Rect, RgbColor, Size } from '../types/annotation';
+import type { Annotation, Pt, Rect, RgbColor, Scene, Size } from '../types/annotation';
 import AnnotationCard from './AnnotationCard';
 import Loupe from './Loupe';
 import LocateChip from './LocateChip';
@@ -79,6 +78,11 @@ function dist2(a: Pt, b: Pt): number {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
   return dx * dx + dy * dy;
+}
+
+/** 场景坐标 → 产品图内坐标（ZWORK-34：产品图矩形原点平移，缺省全幅恒等；取色 / 放大镜不随扩画布漂移） */
+function imgLocal(p: Pt, scene: Scene): Pt {
+  return sceneToImageLocal(p, imageRectOf(scene));
 }
 
 export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
@@ -230,6 +234,26 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout.preset, layout.orientation]);
 
+  // ===== 画布扩展（ZWORK-34 applyExpand）后重新「适应窗口」 =====
+  // 打点落列 / 一键整理列外推会按需扩展画布（整体平移）；同一张图尺寸变化时自动适应，
+  // 产品图不跳视、两侧列 / 新落卡保持可见（画布可继续平移缩放，口径同导入即适应）。
+  const grownRef = useRef<{ bitmap: ImageBitmap; w: number; h: number } | null>(null);
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!scene || !container) return;
+    const prev = grownRef.current;
+    grownRef.current = { bitmap: scene.bitmap, w: scene.width, h: scene.height };
+    if (!prev || prev.bitmap !== scene.bitmap) return; // 切视图 / 新导入不干预（各自恢复缩放平移）
+    if (prev.w === scene.width && prev.h === scene.height) return;
+    const size = { w: container.clientWidth, h: container.clientHeight };
+    if (size.w === 0 || size.h === 0) return;
+    dispatch({
+      type: 'SET_VIEW',
+      view: fitViewport(frame?.page ?? { w: scene.width, h: scene.height }, size),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene?.width, scene?.height]);
+
   // ===== 滚轮缩放（以光标为锚点，25%~400%） =====
   useEffect(() => {
     const el = containerRef.current;
@@ -348,9 +372,22 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
     dispatch({ type: 'SHOW_TOAST', kind: 'ok', text: `已取色 ${rgbToHex(rgb)} → C 行` });
   };
 
-  /** 打点建标（点击 / 吸管 / 框选共用） */
+  /** 打点建标（点击 / 吸管 / 框选共用）——ZWORK-34 ④ 打点即入列 */
   const createAt = (p: Pt, rgb: RgbColor) => {
     if (!scene) return;
+    // 落列（产品图左半→左列、右半→右列）：只增不重排（手动优先），列位 / 扩展量为扩展前坐标，
+    // reducer CREATE_ANNOTATION 携 expand 用 applyExpand 统一平移（卡体×产品图零重叠由构造保证）
+    const { rect, expand } = placeCardInColumn(
+      p,
+      imageRectOf(scene),
+      { w: scene.width, h: scene.height },
+      // P3（TC-07）：顺延避让按「当前可见卡体/徽标态」占位——新建打点会自动收起
+      // 编辑中的卡片，编辑中卡片即将收起，按徽标态占位，不按展开卡体占位
+      scene.annotations.map((a) =>
+        visibleFootprint({ ...a, collapsed: a.collapsed || a.id === editingId }),
+      ),
+      scene.layoutMode ?? 'dual',
+    );
     const annotation: Annotation = {
       id: crypto.randomUUID(),
       index: nextIndex,
@@ -359,19 +396,10 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
       material: '',
       process: '',
       note: '',
-      cardPos: placeCard(
-        p,
-        { w: CARD_W, h: CARD_H },
-        { w: scene.width, h: scene.height },
-        // P3（TC-07）：顺延避让按「当前可见卡体/徽标态」占位——新建打点会自动收起
-        // 编辑中的卡片，编辑中卡片即将收起，按徽标态占位，不按展开卡体占位
-        scene.annotations.map((a) =>
-          visibleFootprint({ ...a, collapsed: a.collapsed || a.id === editingId }),
-        ),
-      ),
+      cardPos: { x: rect.x, y: rect.y },
       collapsed: false,
     };
-    dispatch({ type: 'CREATE_ANNOTATION', annotation });
+    dispatch({ type: 'CREATE_ANNOTATION', annotation, expand });
   };
 
   // ===== 指针事件 =====
@@ -422,7 +450,7 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
             x: sp.x + LOUPE_OFFSET.x,
             y: sp.y + LOUPE_OFFSET.y,
             scenePt: p,
-            hex: sampleHexAt(scene.sampleData, p, scene.fitScale),
+            hex: sampleHexAt(scene.sampleData, imgLocal(p, scene), scene.fitScale),
           });
         }
       }
@@ -435,7 +463,7 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
         x: toStagePt(e).x + LOUPE_OFFSET.x,
         y: toStagePt(e).y + LOUPE_OFFSET.y,
         scenePt: p,
-        hex: sampleHexAt(scene.sampleData, p, scene.fitScale),
+        hex: sampleHexAt(scene.sampleData, imgLocal(p, scene), scene.fitScale),
       });
       setHoverId(null);
     } else {
@@ -536,7 +564,7 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
     if (tool === 'point' || tool === 'eyedropper') {
       if (!scene.sampleData) return;
       // 点击即打点（MVP 不做部件识别）：取色走场景坐标 → 图片自然像素，与缩放无关
-      const rgb = sampleAt(scene.sampleData, p, scene.fitScale);
+      const rgb = sampleAt(scene.sampleData, imgLocal(p, scene), scene.fitScale);
       // 吸管（拍板 D3-A）：编辑中的卡片 → 写入 C 行；否则与打点一致建新标
       if (tool === 'eyedropper' && editingId) {
         updateColorOf(editingId, rgb);
@@ -571,8 +599,8 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
     const p0 = drag.startScene;
     const p1 = toScene(e);
     // 场景矩形 → 自然像素矩形（区域均值取色，core/color.meanColor）
-    const n0 = sceneToImage({ x: Math.min(p0.x, p1.x), y: Math.min(p0.y, p1.y) }, scene.fitScale);
-    const n1 = sceneToImage({ x: Math.max(p0.x, p1.x), y: Math.max(p0.y, p1.y) }, scene.fitScale);
+    const n0 = sceneToImage(imgLocal({ x: Math.min(p0.x, p1.x), y: Math.min(p0.y, p1.y) }, scene), scene.fitScale);
+    const n1 = sceneToImage(imgLocal({ x: Math.max(p0.x, p1.x), y: Math.max(p0.y, p1.y) }, scene), scene.fitScale);
     const rgb = meanColor(scene.sampleData, {
       x: n0.x,
       y: n0.y,
@@ -764,7 +792,7 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
             x={loupe.x}
             y={loupe.y}
             bitmap={scene.bitmap}
-            scenePt={loupe.scenePt}
+            scenePt={imgLocal(loupe.scenePt, scene)}
             fitScale={scene.fitScale}
             hex={loupe.hex}
             hideTag={!!dragAnchorId}

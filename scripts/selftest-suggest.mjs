@@ -13,14 +13,12 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
+import { makeMapper } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
 mkdirSync(outDir, { recursive: true });
 
-const TOOLBAR_H = 56;
-const NAT_W = 1600;
-const NAT_H = 1200;
 const PORT = 5194;
 const URL = `http://localhost:${PORT}`;
 
@@ -73,23 +71,13 @@ async function main() {
     await page.setInputFiles('input[type=file]', imgPath);
     await page.waitForSelector('.drop', { state: 'detached', timeout: 10000 });
 
-    // 与 App.tsx 同口径：场景 = 图片自然像素 × fitScale；视图 fit 居中
-    const fitScale = Math.min(1440 / NAT_W, (900 - TOOLBAR_H) / NAT_H, 1);
-    const sceneW = NAT_W * fitScale;
-    const sceneH = NAT_H * fitScale;
-    // 居中口径按 .stage 实测（Phase 3 集成：右侧停靠面板后舞台宽 ≠ 窗口宽）
-    const stageBox = await page.locator('.stage').boundingBox();
-    const zoom = Math.min(stageBox.width / sceneW, stageBox.height / sceneH, 1);
-    const panX = stageBox.x + (stageBox.width - sceneW * zoom) / 2;
-    const panY = stageBox.y + (stageBox.height - sceneH * zoom) / 2;
-    const toScreen = (ix, iy) => ({
-      x: panX + ix * fitScale * zoom,
-      y: panY + iy * fitScale * zoom,
-    });
+    // ZWORK-34：打点即入列会按需扩展画布并自动「适应窗口」，导入时算好的静态视图值失效——
+    // 坐标改用实时映射（每次点击前重读 __CMF_TEST__ 快照，见 scripts/lib/live-screen.mjs）
+    const { toScreen } = makeMapper(page);
     console.log('[3/7] 产品图导入完成');
 
     // 3. 打点取色（点击即取色建标）→ 荐色面板必须 1 秒内给出建议色
-    const p = toScreen(800, 500);
+    const p = await toScreen(800, 500);
     const t0 = Date.now();
     await page.mouse.click(p.x, p.y);
     await page.waitForSelector('.cl-match', { timeout: 5000 });

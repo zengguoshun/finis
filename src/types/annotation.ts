@@ -38,8 +38,15 @@ export interface Annotation {
 }
 
 export interface Scene {
+  /** 工作画布宽 ＝ 导出范围（ZWORK-34：产品图不再恒等于全幅，两侧列可落在图外） */
   width: number;
+  /** 工作画布高 ＝ 导出范围 */
   height: number;
+  /**
+   * 产品图在场景坐标系中的矩形（ZWORK-34 ③④ 列几何基准）。
+   * 缺省 {x:0, y:0, w:width, h:height}（导入即此值）；画布按需扩展时整体平移（applyExpand）。
+   */
+  imageRect?: Rect;
   bitmap: ImageBitmap;
   natural: { w: number; h: number };
   fitScale: number;

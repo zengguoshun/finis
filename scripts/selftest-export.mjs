@@ -13,14 +13,12 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
+import { makeMapper } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
 mkdirSync(outDir, { recursive: true });
 
-const TOOLBAR_H = 56;
-const NAT_W = 1600;
-const NAT_H = 1200;
 const PORT = 5173;
 const URL = `http://localhost:${PORT}`;
 
@@ -90,22 +88,32 @@ async function main() {
     await page.setInputFiles('input[type=file]', imgPath);
     await page.waitForSelector('.drop', { state: 'detached', timeout: 10000 });
 
-    // 3. 打点 → 标注卡（材料输入填写，供 SVG 文本校验）
-    const fitScale = Math.min(1440 / NAT_W, (900 - TOOLBAR_H) / NAT_H, 1);
-    const sceneW = NAT_W * fitScale;
-    const sceneH = NAT_H * fitScale;
-    // 居中口径按 .stage 实测（Phase 3 集成：右侧停靠面板后舞台宽 ≠ 窗口宽）
-    const stageBox = await page.locator('.stage').boundingBox();
-    const offsetX = stageBox.x + (stageBox.width - sceneW) / 2;
-    const offsetY = stageBox.y + (stageBox.height - sceneH) / 2;
-    await page.mouse.click(offsetX + 800 * fitScale, offsetY + 600 * fitScale);
+    // 3. 打点 → 标注卡（材料 / 部件名称 / 颜色名填写，供 SVG 文本校验）
+    // 实时映射（ZWORK-34：打点即入列会扩画布＋自适应）；导出范围 = 工作画布（扩展后）
+    const { snap, toScreen } = makeMapper(page);
+    const p3 = await toScreen(800, 600);
+    await page.mouse.click(p3.x, p3.y);
     await page.waitForSelector('.anno-card', { timeout: 5000 });
     const hex = await page.inputValue('.anno-card .hex');
     assert(hex === '#6E7F93', `打点取色 HEX 正确（${hex}）`);
     // 卡片 2.0（ZWORK-16）：M 行前缀 "M:"（v1「材料」行文案已废）
     await page.fill('.anno-card .row:has-text("M:") input.field', '铝合金 ADC12');
+    // ZWORK-34 ①②：部件名称行 + 颜色名可编辑（新行与色名回归 → 导出 SVG 文本断言）
+    await page.fill('.anno-card input[placeholder="点击输入部件名称"]', '中框外壳');
+    await page.fill('.anno-card input[placeholder="未命名色"]', '深海蓝');
     await page.waitForTimeout(150);
-    console.log('[3/7] 打点 + 标注卡 OK');
+    const s3 = await snap();
+    assert(
+      s3.annotations[0].partName === '中框外壳' && s3.annotations[0].colorName === '深海蓝',
+      '部件名称 / 颜色名写入标注（卡片 P 行 / C 行输入）',
+    );
+    assert(s3.annotations[0].hex === hex, '改色名不动 HEX（导出同步基准）');
+    // 导出范围 = 工作画布（ZWORK-34：打点落列后画布按需扩展，两侧列自然入图）
+    const expW = Math.round(s3.scene.width * 2);
+    const expH = Math.round(s3.scene.height * 2);
+    console.log(
+      `[3/7] 打点 + 标注卡 OK（画布 ${Math.round(s3.scene.width)}×${Math.round(s3.scene.height)}，导出 2x ${expW}×${expH}）`,
+    );
 
     // 4. 导出 PNG 2x（默认）
     await page.click('.toolbar >> text=导出');
@@ -116,8 +124,6 @@ async function main() {
     assert(pngName === ruleName('product-sample', 'png'), `PNG 文件名规则统一（${pngName}）`);
     const pngBuf = readFileSync(pngPath);
     assert(pngBuf.readUInt32BE(12) === 0x49484452, 'PNG 成品合法（含 IHDR）');
-    const expW = Math.round(sceneW * 2);
-    const expH = Math.round(sceneH * 2);
     assert(
       pngBuf.readUInt32BE(16) === expW && pngBuf.readUInt32BE(20) === expH,
       `PNG 2x 分辨率 = 画布显示尺寸 × 2（${pngBuf.readUInt32BE(16)}×${pngBuf.readUInt32BE(20)}）`,
@@ -140,13 +146,18 @@ async function main() {
     const svg = readFileSync(svgPath, 'utf8');
     assert(svg.includes('<svg'), 'SVG 成品可打开（<svg> 根元素）');
     assert(
-      svg.includes(`width="${Math.round(sceneW * 100) / 100}" height="${Math.round(sceneH * 100) / 100}"`),
+      svg.includes(
+        `width="${Math.round(s3.scene.width * 100) / 100}" height="${Math.round(s3.scene.height * 100) / 100}"`,
+      ),
       'SVG 视口 = 画布所见尺寸（矢量，任意精度）',
     );
     // 卡片 2.0（ZWORK-16）：卡头编号 #n 为 <text>（可选中/可编辑；v1「标注卡」卡头文案已废）
     assert(/<text[^>]*>#1<\/text>/.test(svg), 'SVG 文本为 <text> 元素（可选中/可编辑）');
     assert(svg.includes('铝合金 ADC12'), 'SVG 含标注卡字段文本（材料）');
     assert(svg.includes('#6E7F93') && svg.includes('· sRGB HEX'), 'SVG 含色值与 sRGB HEX 文本');
+    // ZWORK-34 ①②：部件名称行（P: + 文本）与改后颜色名同步进导出
+    assert(/<text[^>]*>P:<\/text>/.test(svg) && svg.includes('中框外壳'), 'SVG 含部件名称行（P: ＋ 部件名称）');
+    assert(svg.includes('深海蓝'), 'SVG 含改后颜色名（改名导出同步、HEX 不动）');
     assert(svg.includes('<image'), 'SVG 内嵌产品图');
     assert(svg.includes('<path'), 'SVG 引线为矢量折线');
 
