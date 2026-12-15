@@ -14,10 +14,12 @@ body {
   font-family: var(--font-stack);
   background: var(--bg);
   color: var(--ink-1);
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1.6;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  /* mono/数字混排对齐：数字等宽（tabular），中文与数字基线一致 */
+  font-variant-numeric: tabular-nums;
 }
 
 button {
@@ -29,22 +31,47 @@ input {
   font-family: inherit;
 }
 
-/* ===== 通用按钮 ===== */
+/* ===== 焦点态（键盘可达）：荧光绿焦点环，全站同一口径 ===== */
+.btn:focus-visible,
+.zc-btn:focus-visible,
+.view-tab:focus-visible,
+.rdock-tab:focus-visible,
+.lp-pill:focus-visible,
+.lp-seg-btn:focus-visible,
+.cl-collapse:focus-visible,
+.cl-row:focus-visible,
+.cl-import:focus-visible,
+.sm-close:focus-visible,
+.sm-menu-item:focus-visible,
+.sm-view-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+/* ===== 通用按钮（控件档：radius 6 / 高 32） ===== */
 .btn {
   height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 14px;
-  border-radius: var(--r-sm);
-  font-size: 13px;
+  padding: 0 16px;
+  border-radius: var(--r-ctl);
+  font-size: var(--fs-ui);
   border: 1px solid var(--line);
   color: var(--ink-1);
   background: var(--white);
-  transition: background 0.15s, border-color 0.15s;
+  transition:
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
 }
 .btn:hover {
   background: var(--bg);
+  border-color: var(--line-hover);
+}
+.btn:active:not(:disabled) {
+  background: var(--line);
 }
 .btn.primary {
   background: var(--primary);
@@ -53,6 +80,11 @@ input {
 }
 .btn.primary:hover {
   background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+.btn.primary:active:not(:disabled) {
+  background: var(--primary-active);
+  border-color: var(--primary-active);
 }
 .btn.ghost {
   border-color: transparent;
@@ -61,6 +93,9 @@ input {
 .btn.ghost:hover {
   background: var(--bg);
 }
+.btn.ghost:active:not(:disabled) {
+  background: var(--line);
+}
 .btn.on {
   /* 毛桃基准：选中态 = 荧光绿底 + 深绿黑字 */
   background: var(--lime);
@@ -68,32 +103,53 @@ input {
   color: var(--lime-ink);
   font-weight: 600;
 }
+.btn.on:hover {
+  background: var(--lime-hover);
+  border-color: var(--lime-ink);
+}
+.btn.on:active:not(:disabled) {
+  background: var(--lime);
+}
 .btn:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
-/* ===== 输入框 ===== */
+/* ===== 输入框（控件档：radius 6 / 高 32） ===== */
 .field {
   height: 32px;
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-ctl);
   display: flex;
   align-items: center;
-  padding: 0 10px;
-  font-size: 12px;
+  padding: 0 12px;
+  font-size: var(--fs-body);
   color: var(--ink-1);
   background: var(--white);
   outline: none;
   width: 100%;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
 }
 .field:hover {
-  border-color: #c7cdd6;
+  border-color: var(--line-hover);
 }
 .field:focus {
   border-color: var(--lime-ink);
-  box-shadow: 0 0 0 3px rgba(198, 242, 78, 0.35);
+  box-shadow: var(--ring);
 }
 .field::placeholder {
   color: var(--ink-3);
+}
+
+/* ===== 动效降级：尊重系统「减少动态效果」 ===== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

@@ -20,23 +20,24 @@
 .book-meta label {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 11px;
+  gap: var(--space-1);
+  font-size: var(--fs-meta);
   color: var(--ink-2);
 }
 .book-meta .field {
-  height: 30px;
-  padding: 0 8px;
+  height: 32px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-ctl);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-body);
   color: var(--ink-1);
   background: var(--white);
 }
 .book-meta .field:focus {
   outline: none;
   border-color: var(--lime);
+  box-shadow: var(--ring);
 }
 
 /* 页面链条（封面 → 多视图标注页 → CMF 汇总表页 → 签核尾页） */
@@ -48,11 +49,11 @@
   padding: var(--space-2) var(--space-3);
   background: var(--accent-weak);
   border: 1px solid var(--lime);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-card);
 }
 .book-chain-item {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--lime-ink);
   font-weight: 600;
 }
@@ -73,13 +74,13 @@
   padding: var(--space-3);
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-card);
 }
 .book-page {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
   align-items: center;
 }
 .book-page img {
@@ -87,12 +88,12 @@
   max-width: 100%;
   display: block;
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-card);
   box-shadow: var(--sh-card);
   background: var(--white);
 }
 .book-page figcaption {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--ink-2);
 }

@@ -8,12 +8,13 @@
   --lp-ink: #1b2a16;
   --lp-ink2: #5a6270;
   --lp-ink3: #9aa1ac;
-  --lp-line: #e5e5e5;
+  --lp-line: #e8e8e4;
+  --lp-line-hover: #cfcfc7;
   --lp-card: #ffffff;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 12px;
+  gap: var(--space-4);
+  padding: var(--space-3);
   font-family: 'MiSans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   color: var(--lp-ink);
 }
@@ -21,11 +22,11 @@
 .lp-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .lp-sub {
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--lp-ink2);
@@ -36,24 +37,27 @@
 .lp-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .lp-pill {
-  height: 34px;
+  height: 32px;
   border: 1px solid var(--lp-line);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: var(--lp-card);
   color: var(--lp-ink);
   font-family: 'IBM Plex Mono', Consolas, monospace;
-  font-size: 12px;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.12s ease, background 0.12s ease;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
 
 .lp-pill:hover {
-  border-color: var(--lp-ink3);
+  border-color: var(--lp-line-hover);
 }
 
 .lp-pill.on {
@@ -66,23 +70,26 @@
 .lp-seg {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .lp-seg-btn {
-  height: 34px;
+  height: 32px;
   border: 1px solid var(--lp-line);
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   background: var(--lp-card);
   color: var(--lp-ink);
-  font-size: 12px;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.12s ease, background 0.12s ease;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
 
 .lp-seg-btn:hover:not(:disabled) {
-  border-color: var(--lp-ink3);
+  border-color: var(--lp-line-hover);
 }
 
 .lp-seg-btn.on {
@@ -99,36 +106,36 @@
 .lp-dpi {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--lp-line);
-  border-radius: 8px;
+  border-radius: var(--r-card);
   background: var(--lp-card);
 }
 
 .lp-dpi.off {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 .lp-dpi-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .lp-dpi-label {
-  font-size: 12px;
+  font-size: var(--fs-body);
   color: var(--lp-ink2);
 }
 
 .lp-dpi-value {
   font-family: 'IBM Plex Mono', Consolas, monospace;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   font-weight: 700;
   color: var(--lp-ink);
   background: var(--lp-lime);
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   padding: 2px 8px;
 }
 
@@ -140,17 +147,17 @@
 .lp-dpi-inputs {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .lp-num {
   width: 72px;
   height: 28px;
   border: 1px solid var(--lp-line);
-  border-radius: 6px;
-  padding: 0 8px;
+  border-radius: var(--r-ctl);
+  padding: 0 var(--space-2);
   font-family: 'IBM Plex Mono', Consolas, monospace;
-  font-size: 12px;
+  font-size: var(--fs-body);
   color: var(--lp-ink);
   background: var(--lp-card);
 }
@@ -158,38 +165,39 @@
 .lp-num:focus {
   outline: none;
   border-color: var(--lp-ink);
+  box-shadow: var(--ring);
 }
 
 .lp-dpi-unit {
   font-family: 'IBM Plex Mono', Consolas, monospace;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--lp-ink3);
 }
 
 /* 导出尺寸预览 */
 .lp-size {
   font-family: 'IBM Plex Mono', Consolas, monospace;
-  font-size: 15px;
+  font-size: var(--fs-title);
   font-weight: 700;
   color: var(--lp-ink);
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--lp-line);
-  border-radius: 8px;
+  border-radius: var(--r-card);
   background: var(--lp-card);
 }
 
 .lp-hint {
-  font-size: 11px;
+  font-size: var(--fs-meta);
   line-height: 1.6;
   color: var(--lp-ink3);
 }
 
 .lp-warn {
-  font-size: 11px;
+  font-size: var(--fs-meta);
   line-height: 1.6;
   color: #8a4b00;
   background: #fff4e0;
   border: 1px solid #f0d9ac;
-  border-radius: 6px;
-  padding: 6px 8px;
+  border-radius: var(--r-ctl);
+  padding: var(--space-2);
 }

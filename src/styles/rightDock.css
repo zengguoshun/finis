@@ -7,7 +7,8 @@
   --rd-ink2: #5a6270;
   --rd-ink3: #9aa1ac;
   --rd-bg: #f7f5ef;
-  --rd-line: #e5e5e5;
+  --rd-line: #e8e8e4;
+  --rd-line-hover: #cfcfc7;
   /* 右侧停靠栏（flex 列，不覆盖画布；毛桃基准「左画布＋右面板组」） */
   flex: none;
   width: 300px;
@@ -17,8 +18,8 @@
   flex-direction: column;
   background: var(--rd-bg);
   border: 1px solid var(--rd-line);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(27, 42, 22, 0.1);
+  border-radius: var(--r-card);
+  box-shadow: var(--sh-card);
   font-family: 'MiSans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   color: var(--rd-ink);
   z-index: 30;
@@ -28,8 +29,8 @@
 .rdock-tabs {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 8px;
+  gap: var(--space-1);
+  padding: var(--space-2);
   border-bottom: 1px solid var(--rd-line);
 }
 
@@ -37,13 +38,16 @@
   flex: 1;
   height: 28px;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--rd-ink2);
-  font-size: 12px;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
 }
 
 .rdock-tab:hover:not(.off) {
@@ -87,7 +91,8 @@
 
 .rdock {
   --rd-bg: #171717;
-  --rd-line: #2b2b2b;
+  --rd-line: #2e2e2e;
+  --rd-line-hover: #4a4a4a;
   --rd-ink: #f2f1ec;
   --rd-ink2: #a6a6a0;
   --rd-ink3: #8c8c84;
@@ -97,7 +102,6 @@
 /* 页签：深底浅字；选中 = 荧光绿描边＋绿字＋微绿底；置灰 #6A6A62 */
 .rdock .rdock-tab {
   color: var(--rd-ink2);
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
 .rdock .rdock-tab:hover:not(.off) {
@@ -137,7 +141,7 @@
 /* 按钮组 / 方向二段：hover 边框拉一档；选中 = 绿描边＋绿字＋微绿底 */
 .rdock .lp-pill:hover,
 .rdock .lp-seg-btn:hover:not(:disabled) {
-  border-color: #4a4a4a;
+  border-color: var(--rd-line-hover);
 }
 
 .rdock .lp-pill.on,
@@ -162,14 +166,13 @@
   border-color: var(--rd-lime);
 }
 
-/* 颜色库：检索框 focus 绿描边；行 hover 深色反馈；active 保持绿底深字 */
+/* 颜色库：检索框 focus 绿描边；行 hover 边框层次反馈（深色面板用边框层次代替阴影）；active 保持绿底深字 */
 .rdock .cl-search:focus {
   border-color: var(--rd-lime);
 }
 
 .rdock .cl-row:hover {
-  border-color: #4a4a4a;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  border-color: var(--rd-line-hover);
 }
 
 .rdock .cl-row:active,
@@ -226,5 +229,5 @@
 
 .rdock-body::-webkit-scrollbar-thumb {
   background: #333;
-  border-radius: 4px;
+  border-radius: var(--r-tag);
 }

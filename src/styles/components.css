@@ -31,7 +31,7 @@
 }
 .toolbar .logo {
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--fs-title);
   margin-right: var(--space-1);
 }
 .toolbar .spacer {
@@ -39,11 +39,11 @@
 }
 .toolbar .zoom {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--ink-2);
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  padding: 3px 8px;
+  border-radius: var(--r-ctl);
+  padding: 4px 8px;
   min-width: 52px;
   text-align: center;
 }
@@ -75,7 +75,7 @@
   padding: var(--space-1);
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   box-shadow: var(--sh-card);
   z-index: 25;
   user-select: none;
@@ -83,14 +83,14 @@
 .zoom-ctrl .zc-btn {
   height: 28px;
   min-width: 28px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--ink-1);
-  font-size: 13px;
+  font-size: var(--fs-ui);
   line-height: 1;
-  transition: background 0.15s;
+  transition: background var(--t-fast) var(--ease);
 }
 .zoom-ctrl .zc-btn:hover {
   background: var(--bg);
@@ -99,7 +99,7 @@
   background: var(--lime);
 }
 .zoom-ctrl .zc-btn.fit {
-  font-size: 12px;
+  font-size: var(--fs-body);
   color: var(--ink-2);
 }
 
@@ -112,13 +112,13 @@
   width: 520px;
   height: 260px;
   border: 2px dashed var(--primary);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-card);
   background: var(--primary-weak);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .drop.over {
   border-style: solid;
@@ -135,25 +135,25 @@
   font-size: 22px;
 }
 .drop .t1 {
-  font-size: 16px;
+  font-size: var(--fs-title);
   font-weight: 600;
   color: var(--ink-1);
 }
 .drop .t2 {
-  font-size: 12px;
+  font-size: var(--fs-body);
   color: var(--ink-3);
 }
 .drop .progress {
   width: 320px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--white);
   overflow: hidden;
 }
 .drop .progress .bar {
   height: 100%;
   background: var(--primary);
-  transition: width 0.15s;
+  transition: width var(--t-fast) var(--ease);
 }
 
 /* ===== 放大镜（72×72px，3.5×） ===== */
@@ -184,12 +184,12 @@
   top: 78px;
   left: 50%;
   transform: translateX(-50%);
-  height: 22px;
+  height: 24px;
   padding: 0 8px;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-ctl);
   background: rgba(26, 29, 33, 0.88);
   color: #fff;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   display: flex;
   align-items: center;
   letter-spacing: 0.5px;
@@ -203,11 +203,11 @@
   transform: translateX(-50%);
   height: 20px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: rgba(26, 29, 33, 0.88);
   color: var(--lime);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -231,16 +231,17 @@
   min-width: 36px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--white);
   box-shadow: var(--sh-card);
   color: var(--ink-1);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-body);
   cursor: pointer;
   transition:
-    background 0.15s,
-    border-color 0.15s;
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
 .view-tab:hover {
   background: var(--bg);
@@ -259,11 +260,11 @@
   height: 28px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: rgba(26, 29, 33, 0.88);
   color: #fff;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   letter-spacing: 0.5px;
   display: flex;
   align-items: center;
@@ -276,15 +277,15 @@
   z-index: 27;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--white);
   box-shadow: var(--sh-card);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--ink-1);
   white-space: nowrap;
   user-select: none;
@@ -305,8 +306,8 @@ button.locate-chip:hover {
 }
 .locate-chip .lc-view {
   /* 视图标记：荧光绿底小胶囊 */
-  padding: 1px 6px;
-  border-radius: 999px;
+  padding: 2px 6px;
+  border-radius: var(--r-pill);
   background: var(--lime);
   color: var(--lime-ink);
   font-weight: 600;
@@ -339,10 +340,22 @@ button.locate-chip:hover {
   position: absolute;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  border-radius: var(--r-card);
   box-shadow: var(--sh-card);
   z-index: 20;
-  font-size: 12px;
+  font-size: var(--fs-body);
+}
+.anno-card:not(.preview) {
+  /* 卡片展开：200ms 淡入（opacity 单通道，不与缩放 transform 抢；reduced-motion 自动降级） */
+  animation: card-in var(--t-med) var(--ease);
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .anno-card.preview {
   pointer-events: none;
@@ -360,19 +373,19 @@ button.locate-chip:hover {
 .anno-card-head .num {
   /* 28px 拖拽条：左 #n（mono 11px） */
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--ink-3);
 }
 .anno-card-head .view-tag {
   /* 视图属性（Phase 4 B）：所属视图标记小胶囊 */
-  margin-left: 6px;
-  padding: 1px 5px;
+  margin-left: var(--space-2);
+  padding: 2px 6px;
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-tag);
   background: var(--accent-weak);
   color: var(--lime-ink);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   font-weight: 500;
   line-height: 1.4;
 }
@@ -380,7 +393,7 @@ button.locate-chip:hover {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .anno-card-head .dot {
   /* 右上角色点（8 行映射 #2）：⌀12px＝部件颜色 */
@@ -395,9 +408,14 @@ button.locate-chip:hover {
   font-size: 14px;
   line-height: 1;
   padding: 4px;
+  border-radius: var(--r-ctl);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
 .anno-card-head .x:hover {
   color: var(--ink-1);
+  background: var(--bg);
 }
 .anno-card-body {
   padding: 12px;
@@ -414,7 +432,7 @@ button.locate-chip:hover {
   /* 字段前缀 C:/M:/F:/N:（8 行映射 #4–#7）：粗体深绿黑 */
   width: 24px;
   flex: none;
-  font-size: 13px;
+  font-size: var(--fs-ui);
   font-weight: 600;
   color: var(--lime-ink);
 }
@@ -423,10 +441,10 @@ button.locate-chip:hover {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .anno-card-body .cname {
-  font-size: 12px;
+  font-size: var(--fs-body);
   color: var(--ink-1);
   white-space: nowrap;
   overflow: hidden;
@@ -437,7 +455,7 @@ button.locate-chip:hover {
 }
 .anno-card-body .csep {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--ink-2);
   white-space: nowrap;
 }
@@ -445,9 +463,13 @@ button.locate-chip:hover {
   /* 毛桃基准：字段行净面文本感（悬停/聚焦给轻反馈） */
   height: 28px;
   border: 1px solid transparent;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-ctl);
   background: transparent;
-  padding: 0 6px;
+  padding: 0 var(--space-2);
+  transition:
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
 }
 .anno-card .field:hover {
   background: var(--bg);
@@ -465,14 +487,14 @@ button.locate-chip:hover {
   flex: none;
   width: 86px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-body);
   font-weight: 500;
   letter-spacing: 0.5px;
 }
 .anno-card .field.hex.bad {
   /* HEX 手改实时校验：非法中间态红框；blur 回滚＋toast（拍板 D4-A） */
   border-color: var(--err);
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+  box-shadow: var(--ring-err);
 }
 .anno-card-foot {
   border-top: 1px solid var(--line);
@@ -487,7 +509,7 @@ button.locate-chip:hover {
 .modal-mask {
   position: fixed;
   inset: 0;
-  background: rgba(16, 24, 40, 0.45);
+  background: var(--mask);
   z-index: 100;
   display: flex;
   align-items: center;
@@ -496,21 +518,21 @@ button.locate-chip:hover {
 .modal {
   width: 480px;
   background: #fff;
-  border-radius: var(--r-lg);
+  border-radius: var(--r-modal);
   box-shadow: var(--sh-pop);
   overflow: hidden;
 }
 .modal .mh {
-  height: 52px;
+  height: 56px;
   display: flex;
   align-items: center;
-  padding: 0 20px;
-  font-size: 15px;
+  padding: 0 var(--space-5);
+  font-size: var(--fs-title);
   font-weight: 600;
   border-bottom: 1px solid var(--line);
 }
 .modal .mb {
-  padding: 16px 20px;
+  padding: var(--space-4) var(--space-5);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -523,12 +545,12 @@ button.locate-chip:hover {
 }
 .modal .lb {
   width: 56px;
-  font-size: 12px;
+  font-size: var(--fs-body);
   color: var(--ink-2);
   flex: none;
 }
 .modal .hint {
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--ink-3);
 }
 .modal .seg {
@@ -539,12 +561,16 @@ button.locate-chip:hover {
   height: 32px;
   padding: 0 16px;
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  font-size: 12px;
+  border-radius: var(--r-ctl);
+  font-size: var(--fs-body);
   display: flex;
   align-items: center;
   color: var(--ink-2);
   cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
 .modal .seg .s.on {
   /* 毛桃基准：激活/选中态 = 荧光黄绿底 + 深绿黑字（就地切换，docs/design-reference/README.md） */
@@ -554,7 +580,7 @@ button.locate-chip:hover {
   font-weight: 600;
 }
 .modal .seg .s.disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   text-decoration: line-through;
   cursor: not-allowed;
 }
@@ -565,19 +591,19 @@ button.locate-chip:hover {
 .modal .chk {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: var(--space-2);
+  font-size: var(--fs-body);
   color: var(--ink-1);
   cursor: pointer;
 }
 .modal .chk .box {
   width: 14px;
   height: 14px;
-  border-radius: 3px;
+  border-radius: var(--r-tag);
   border: 1px solid var(--lime-ink);
   background: var(--white);
   color: var(--lime-ink);
-  font-size: 9px;
+  font-size: var(--fs-micro);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -587,13 +613,13 @@ button.locate-chip:hover {
   border-color: var(--lime);
 }
 .modal .mf {
-  height: 60px;
+  height: 56px;
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-  padding: 0 20px;
+  padding: 0 var(--space-5);
 }
 /* 毛桃基准：实心主按钮 = 深绿黑底白字；文件名 mono（就地切换） */
 .modal .mf .btn.primary {
@@ -602,8 +628,12 @@ button.locate-chip:hover {
   color: var(--white);
 }
 .modal .mf .btn.primary:hover {
-  background: #24381c;
-  border-color: #24381c;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+.modal .mf .btn.primary:active:not(:disabled) {
+  background: var(--primary-active);
+  border-color: var(--primary-active);
 }
 .modal .field {
   font-family: var(--font-mono);
@@ -616,15 +646,16 @@ button.locate-chip:hover {
   bottom: 28px;
   transform: translateX(-50%);
   height: 40px;
-  padding: 0 18px;
+  padding: 0 var(--space-4);
   background: rgba(26, 29, 33, 0.92);
   color: #fff;
-  border-radius: var(--r-sm);
-  font-size: 13px;
+  border-radius: var(--r-card);
+  font-size: var(--fs-ui);
   display: flex;
   align-items: center;
   gap: var(--space-2);
   z-index: 200;
+  animation: card-in var(--t-med) var(--ease);
 }
 .toast .toast-ic {
   font-weight: 600;
@@ -642,18 +673,22 @@ button.locate-chip:hover {
   z-index: 26;
   display: inline-flex;
   align-items: center;
-  height: 26px;
-  padding: 0 10px;
+  height: 28px;
+  padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--white);
-  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
+  box-shadow: var(--sh-card);
   font-family: var(--font-stack);
-  font-size: 12px;
+  font-size: var(--fs-body);
   color: var(--ink-1);
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
+  transition:
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
 .lock-chip:hover {
   background: var(--lime);

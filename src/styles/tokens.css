@@ -1,8 +1,11 @@
-/* Design Tokens —— 视觉规范 2.0（毛桃基准，docs/cmf-label-card-v2-spec.md） */
+/* Design Tokens —— 视觉规范 2.0（毛桃基准，docs/cmf-label-card-v2-spec.md）
+   ZWORK-35 细节修润：圆角 / 分割线 / 间距 / 状态动效 / 文字层级 全站收敛到本表，
+   各组件 CSS 只引用 token，不留随手值（radius 例外仅 999px 胶囊与 50% 圆）。 */
 :root {
   /* 深绿黑：实心主按钮底 / 强调字（蓝主色 #2F6BFF 退役） */
   --primary: #1b2a16;
   --primary-hover: #24381c;
+  --primary-active: #16220f;
   --primary-weak: #eef5e2;
   --on-primary: #ffffff;
   /* 唯一强调色：荧光黄绿（编号圆徽 / 激活态 / 滑杆） */
@@ -15,27 +18,60 @@
   --ink-3: #9aa1ac;
   --leader: #1b2a16;
   --bg: #f7f5ef;
-  --line: #e5e5e5;
   --white: #ffffff;
   --ok: #16a34a;
   --err: #dc2626;
   /* 毛桃基准唯一强调色（docs/design-reference/README.md） */
   --lime: #c6f24e;
+  --lime-hover: #d4fa63;
 
-  --r-sm: 4px;
-  --r-md: 8px;
-  --r-lg: 12px;
+  /* 分割线体系：全部 1px 发丝线；浅面 #E8E8E4 一族 / 深面 #2E2E2E 一族（深面见 rightDock.css）
+     --line：面板分组线、卡头卡脚线、工具栏底边、表格线、控件描边
+     --line-hover：交互控件 hover 描边（比 --line 深一档，不动结构层次） */
+  --line: #e8e8e4;
+  --line-hover: #cfcfc7;
 
+  /* 圆角体系（全站四档＋胶囊/圆，无孤例）：
+     tag 4＝小徽标/内联标签  ctl 6＝控件（按钮/输入/页签/菜单项）
+     card 10＝卡片（标注卡/面板分组卡/纸页）  modal 14＝弹窗  */
+  --r-tag: 4px;
+  --r-ctl: 6px;
+  --r-card: 10px;
+  --r-modal: 14px;
+  --r-pill: 999px;
+
+  /* 层次：阴影三档（深色面板用边框层次代替阴影，口径保持）
+     sm＝悬浮行/轻抬升  card＝卡片  pop＝弹出层/弹窗 */
+  --sh-sm: 0 2px 8px rgba(16, 24, 40, 0.08);
   --sh-card: 0 8px 24px rgba(16, 24, 40, 0.12);
   --sh-pop: 0 12px 32px rgba(16, 24, 40, 0.18);
+  /* 焦点环（荧光绿 3px）与错误环 */
+  --ring: 0 0 0 3px rgba(198, 242, 78, 0.35);
+  --ring-err: 0 0 0 3px rgba(220, 38, 38, 0.12);
+  /* 弹窗遮罩 */
+  --mask: rgba(16, 24, 40, 0.45);
 
+  /* 间距节奏：8px 栅格（4px 半档），控件高 24/28/32，行高 36/40（汇总表锁定值不动） */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
+  --space-6: 32px;
 
   --toolbar-h: 56px;
+
+  /* 文字层级（三档）：标题 15/600 · 正文 12–13/400–500 · 辅助 10–11/400–500（数字 mono） */
+  --fs-title: 15px;
+  --fs-ui: 13px;
+  --fs-body: 12px;
+  --fs-meta: 11px;
+  --fs-micro: 10px;
+
+  /* 动效：过渡 150ms（hover/按下/页签）/ 200ms（卡片展开收起），一律 ease-out，无花哨动画 */
+  --t-fast: 150ms;
+  --t-med: 200ms;
+  --ease: ease-out;
 
   --font-stack: 'MiSans', 'PingFang SC', 'Microsoft YaHei', -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', Consolas, monospace;
@@ -53,5 +89,6 @@ html[data-theme='dark'] {
   --ink-2: #a8a89e;
   --ink-3: #6d6d66;
   --bg: #0e0e0e;
-  --line: #2a2a2a;
+  --line: #2e2e2e;
+  --line-hover: #4a4a4a;
 }

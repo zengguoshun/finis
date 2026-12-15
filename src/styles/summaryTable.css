@@ -24,7 +24,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: 13px;
+  font-size: var(--fs-ui);
   font-weight: 600;
   color: var(--ink-1);
   white-space: nowrap;
@@ -32,18 +32,18 @@
 .sm-dot-head {
   width: 8px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--lime);
 }
 .sm-count {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 400;
   color: var(--ink-2);
 }
 .sm-hint {
   flex: 1;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
@@ -53,12 +53,13 @@
   width: 24px;
   height: 24px;
   border: none;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-ctl);
   background: transparent;
   color: var(--ink-2);
   font-size: 15px;
   line-height: 1;
   cursor: pointer;
+  transition: background var(--t-fast) var(--ease);
 }
 .sm-close:hover {
   background: var(--line);
@@ -77,14 +78,14 @@
 }
 .sm-empty {
   margin-top: 48px;
-  font-size: 12px;
+  font-size: var(--fs-body);
   color: var(--ink-3);
 }
 .sm-page {
   box-sizing: border-box;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  border-radius: var(--r-card);
   overflow: hidden;
   flex: none;
 }
@@ -93,7 +94,7 @@
   display: flex;
   align-items: center;
   padding: 0 10px;
-  font-size: 15px;
+  font-size: var(--fs-title);
   font-weight: 600;
   color: var(--ink-1);
 }
@@ -105,7 +106,7 @@
   padding: 0 10px;
   border-top: 1px dashed var(--line);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   color: var(--ink-3);
 }
 
@@ -119,7 +120,7 @@
   height: 36px;
   padding: 0 8px;
   text-align: left;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--ink-2);
   background: var(--bg);
@@ -130,7 +131,7 @@
 .sm-table td {
   height: 40px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--fs-body);
   color: var(--ink-1);
   border-bottom: 1px solid var(--line);
   overflow: hidden;
@@ -142,7 +143,7 @@
 }
 .sm-row {
   cursor: pointer;
-  transition: background 0.12s;
+  transition: background var(--t-fast) var(--ease);
 }
 .sm-row:hover {
   background: var(--accent-weak);
@@ -166,23 +167,23 @@
 }
 .sm-view {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--ink-2);
 }
 .sm-view-chip {
   /* 跨视图定位浮层入口（Phase 4 B）：#N · X%/Y% 提示，点击跳转对应视图与锚点 */
   padding: 2px 8px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--accent-weak);
   color: var(--lime-ink);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   cursor: pointer;
   transition:
-    background 0.15s,
-    border-color 0.15s;
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
 }
 .sm-view-chip:hover {
   background: var(--lime);
@@ -200,7 +201,7 @@
   width: 12px;
   height: 12px;
   flex: none;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--line);
 }
 .sm-color-txt {
@@ -210,7 +211,7 @@
   line-height: 1.25;
 }
 .sm-cname {
-  font-size: 10px;
+  font-size: var(--fs-micro);
   color: var(--ink-2);
   overflow: hidden;
   white-space: nowrap;
@@ -218,7 +219,7 @@
 }
 .sm-chex {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--ink-1);
 }
 
@@ -230,7 +231,7 @@
   padding: var(--space-1);
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  border-radius: var(--r-card);
   box-shadow: var(--sh-pop);
   display: flex;
   flex-direction: column;
@@ -239,12 +240,13 @@
   height: 32px;
   padding: 0 var(--space-3);
   border: none;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-ctl);
   background: transparent;
   text-align: left;
-  font-size: 12px;
+  font-size: var(--fs-body);
   color: var(--ink-1);
   cursor: pointer;
+  transition: background var(--t-fast) var(--ease);
 }
 .sm-menu-item:hover {
   background: var(--accent-weak);
@@ -261,11 +263,11 @@
   margin-left: var(--space-2);
   padding: 2px 8px;
   border: 1px solid var(--lime);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--accent-weak);
   color: var(--lime-ink);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   font-weight: 400;
 }
 .sm-props .mh .sm-close {
@@ -289,7 +291,7 @@
 .sm-cname-inline {
   flex: 1;
   min-width: 0;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   color: var(--ink-2);
   overflow: hidden;
   white-space: nowrap;
