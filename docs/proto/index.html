@@ -275,20 +275,44 @@
   }
   .hud-hint b{color:#2E2B22;font-weight:700;}
 
-  /* 聚焦态浮层 */
-  .focus-pill{
+  /* 聚焦态导航（返回全览 + 画板页签） */
+  .focus-bar{
     position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:36;
     display:none;align-items:center;gap:12px;
-    background:#14150F;color:#EDEBE2;border-radius:999px;padding:10px 20px;
-    box-shadow:0 16px 40px rgba(20,20,14,.35);pointer-events:none;
+    background:#14150F;color:#EDEBE2;border-radius:999px;padding:8px 10px 8px 8px;
+    box-shadow:0 16px 40px rgba(20,20,14,.35);
+    opacity:0;visibility:hidden;transition:opacity .28s ease,visibility 0s linear .28s;
   }
-  .focus-pill.on{display:flex;}
-  .focus-pill .crumb{font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;color:#A9BC6E;}
-  .focus-pill .fpt{font-size:15px;font-weight:700;}
-  .focus-pill .esc{
-    font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;color:#14180B;
-    background:var(--accent);border-radius:6px;padding:4px 9px;font-weight:700;
+  .focus-bar.on{display:flex;opacity:1;visibility:visible;transition:opacity .28s ease,visibility 0s;}
+  .fb-back{
+    height:34px;padding:0 16px;border-radius:999px;border:none;background:var(--accent);
+    color:#14180B;font-size:13.5px;font-weight:700;cursor:pointer;font-family:var(--font-sans);
+    transition:transform .12s;white-space:nowrap;
   }
+  .fb-back:hover{transform:translateY(-1px);}
+  .fb-tabs{display:flex;gap:6px;}
+  .fb-tab{
+    height:34px;padding:0 16px;border-radius:999px;border:1px solid #33352F;background:transparent;
+    color:#B9B7AC;font-size:13.5px;cursor:pointer;font-family:var(--font-sans);
+    transition:all .15s;white-space:nowrap;
+  }
+  .fb-tab:hover{border-color:var(--accent);color:var(--accent);}
+  .fb-tab.active{background:var(--accent);border-color:var(--accent);color:#14180B;font-weight:700;}
+
+  /* 画板右侧「＋」新建视图 */
+  .new-view-btn{
+    position:absolute;z-index:37;width:52px;height:52px;border-radius:50%;
+    border:1.5px solid var(--line);background:#fff;color:#6E695C;font-size:26px;line-height:1;
+    cursor:pointer;box-shadow:0 12px 30px rgba(28,26,20,.16);
+    opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s,transform .15s,border-color .15s,color .15s;
+  }
+  .new-view-btn.on{opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s,transform .15s,border-color .15s,color .15s;}
+  .new-view-btn:hover{border-color:#B4DE43;color:#4E6A0E;transform:scale(1.08);}
+  .new-view-btn.on:hover{transform:scale(1.08);}
+
+  /* 聚焦态锁定缩放（缩放仅全览态） */
+  .hud-left.locked .zbtn,.hud-left.locked .zfit{opacity:.35;pointer-events:none;}
+  .hud-left.locked .zval{opacity:.5;}
 
   /* 聚焦态浮动工具坞（左侧，深色浮层） */
   .tool-dock{
@@ -580,12 +604,12 @@
 <div class="viewport" id="viewport">
   <div class="world" id="world"></div>
 
-  <div class="focus-pill" id="focus-pill">
-    <span class="crumb">整册</span>
-    <span>›</span>
-    <span class="fpt" id="focus-title">P1 · 主视图</span>
-    <span class="esc">ESC 返回全览</span>
+  <div class="focus-bar" id="focus-bar">
+    <button class="fb-back" id="fb-back">← 返回全览</button>
+    <div class="fb-tabs" id="fb-tabs"></div>
   </div>
+
+  <button class="new-view-btn" id="new-view-btn" title="新建视图（递进插入并自动聚焦）">＋</button>
 
   <div class="tool-dock" id="tool-dock">
     <div class="dock-grip" id="dock-grip"><span></span><span></span><span></span></div>
@@ -630,7 +654,7 @@
       <button class="zbtn" id="zoom-in">＋</button>
       <button class="zfit" id="zoom-fit">适应</button>
     </div>
-    <div class="hud-hint"><b>双击画板</b> 进入聚焦 · <b>Esc</b> 返回全览 · <b>滚轮</b> 缩放 · <b>空格/中键</b> 平移 · <b>拖顶栏</b> 重排</div>
+    <div class="hud-hint"><b>双击画板</b> 进入聚焦 · <b>页签</b> 切页 · <b>＋</b> 新建视图 · <b>Esc / 返回全览</b> 退出 · <b>滚轮</b> 缩放（仅全览态） · <b>空格/中键</b> 平移</div>
     <div style="width:280px"></div>
   </div>
 
@@ -754,8 +778,10 @@ const el = {
   world: document.getElementById("world"),
   zoomVal: document.getElementById("zoom-val"),
   bookCount: document.getElementById("book-count"),
-  focusPill: document.getElementById("focus-pill"),
-  focusTitle: document.getElementById("focus-title"),
+  focusBar: document.getElementById("focus-bar"),
+  fbTabs: document.getElementById("fb-tabs"),
+  hudLeft: document.querySelector(".hud-left"),
+  newViewBtn: document.getElementById("new-view-btn"),
   toastWrap: document.getElementById("toast-wrap"),
 };
 
@@ -973,6 +999,7 @@ function renumber(){
   });
   el.bookCount.textContent = state.boards.length + (state.cover ? 1 : 0);
   updateCoverInfo();
+  renderTabs();
 }
 
 /* ---------- 封面画板（固定序列首位） ---------- */
@@ -1058,6 +1085,14 @@ function syncWizardToCover(){
 }
 function startWizard(mode){
   wizardMode = mode;
+  // 新建：封面直接进聚焦态；编辑：双击封面/编辑信息入口同样聚焦封面
+  if(!state.cover && mode === "new"){
+    state.cover = { name:"", version:"CMF V1", date:"2026-12-17", author:"", org:"", note:"" };
+    rebuildBook();
+    focusBoard("cover");
+  }else if(state.cover && (state.mode !== "focus" || state.focusId !== "cover")){
+    focusBoard("cover");
+  }
   const c = state.cover || { name:"", version:"CMF V1", date:"2026-12-17", author:"", org:"", note:"" };
   document.getElementById("wz-name").value = c.name || "";
   document.getElementById("wz-version").value = c.version || "CMF V1";
@@ -1066,13 +1101,25 @@ function startWizard(mode){
   document.getElementById("wz-org").value = c.org || "";
   document.getElementById("wz-note").value = c.note || "";
   document.getElementById("wz-ok").textContent = mode === "edit" ? "更新封面" : "确认";
-  if(mode === "new"){
-    state.cover = { ...c, preview:true };
-    renderCover();
-    layout(false);
-    fit();
-  }
+  placeWizardNearBoard();
   document.getElementById("wizard").classList.add("on");
+  el.newViewBtn.classList.remove("on");
+}
+function placeWizardNearBoard(){
+  const wz = document.getElementById("wizard");
+  const vw = el.viewport.clientWidth, vh = el.viewport.clientHeight;
+  const w = 336;
+  const node = el.world.querySelector(".board.cover");
+  if(node && state.mode === "focus" && state.focusId === "cover"){
+    const rightEdge = state.cam.x + ((node._x||0) + BOARD_W)*state.cam.s;
+    wz.style.left = clamp(rightEdge + 16, 14, vw - w - 14) + "px";
+    wz.style.right = "auto";
+    wz.style.top = clamp(vh/2 - 260, 70, Math.max(70, vh - 570)) + "px";
+  }else{
+    wz.style.left = clamp(vw - w - 34, 14, vw - w - 14) + "px";
+    wz.style.right = "auto";
+    wz.style.top = "88px";
+  }
 }
 function confirmWizard(){
   syncWizardToCover();
@@ -1081,25 +1128,44 @@ function confirmWizard(){
     toast("请先填写项目名", false);
     return;
   }
-  c.preview = false;
   if(wizardMode === "new"){
-    state.boards = [{ id:"b"+(idSeed++), img:null, view:"新建视图", items:[] }];
+    // 封面左移入列，原位置出现空画板并接管聚焦
+    const nb = { id:"b"+(idSeed++), img:null, view:"新建视图", items:[] };
+    state.boards.push(nb);
     state.seq = 0;
+    hideWizard();
+    renderCover();
+    boardEl(nb);
+    renderBoard(nb);
+    layout(true);
+    renumber();
+    focusBoard(nb.id);
+    toast("封面已入列 · P1 空画板已就位，开始标注");
+  }else{
+    hideWizard();
+    renderCover();
+    if(state.mode === "focus") positionNewViewBtn();
+    toast("封面信息已更新");
   }
-  hideWizard();
-  rebuildBook();
-  toast(wizardMode === "edit" ? "封面信息已更新" : "已生成封面 + P1 空画板");
 }
 function cancelWizard(){
   hideWizard();
-  if(wizardMode === "new" && state.cover && state.cover.preview && !state.boards.length){
+  if(wizardMode === "new" && state.cover && !state.boards.length){
     state.cover = null;
+    state.mode = "overview";
+    state.focusId = null;
+    el.world.classList.remove("focus-mode");
+    el.world.querySelectorAll(".board").forEach(x=>x.classList.remove("focused"));
+    el.focusBar.classList.remove("on");
+    el.newViewBtn.classList.remove("on");
+    el.hudLeft.classList.remove("locked");
+    hideDock();
     rebuildBook();
     showStartup();
     return;
   }
-  if(state.cover) state.cover.preview = false;
   renderCover();
+  if(state.mode === "focus") positionNewViewBtn();
 }
 
 /* ---------- 打开示例工程 / 重建书册 ---------- */
@@ -1207,10 +1273,14 @@ function fit(){
   applyCam(true);
 }
 function focusBoard(id){
-  const b = state.boards.find(x=>x.id===id);
+  const isCover = (id === "cover");
+  const b = isCover ? state.cover : state.boards.find(x=>x.id===id);
   if(!b) return;
-  const d = el.world.querySelector(`.board[data-id="${id}"]`);
-  state.preFocusCam = {...state.cam};
+  const d = isCover
+    ? el.world.querySelector(".board.cover")
+    : el.world.querySelector(`.board[data-id="${id}"]`);
+  if(!d) return;
+  if(state.mode !== "focus") state.preFocusCam = {...state.cam};  // 仅全览→聚焦记录返回位
   state.mode = "focus";
   state.focusId = id;
   el.world.classList.add("focus-mode");
@@ -1218,14 +1288,17 @@ function focusBoard(id){
   d.classList.add("focused");
   const vw = el.viewport.clientWidth, vh = el.viewport.clientHeight;
   const s = clamp(Math.min(vw*.9/BOARD_W, vh*.86/BOARD_H), .1, 1.6);
+  const x0 = isCover ? (d._x || 0) : b._x;
   state.cam.s = s;
-  state.cam.x = vw/2 - (b._x + BOARD_W/2)*s;
+  state.cam.x = vw/2 - (x0 + BOARD_W/2)*s;
   state.cam.y = vh/2 - (BOARD_H/2)*s;
   applyCam(true);
-  el.focusTitle.textContent = "P"+(state.boards.indexOf(b)+1)+" · "+b.view;
-  el.focusPill.classList.add("on");
+  renderTabs();
+  el.focusBar.classList.add("on");
+  el.hudLeft.classList.add("locked");
   setTool("point");
   showDock();
+  positionNewViewBtn();
 }
 function overview(){
   if(state.mode!=="focus") return;
@@ -1233,11 +1306,35 @@ function overview(){
   state.focusId = null;
   el.world.classList.remove("focus-mode");
   el.world.querySelectorAll(".board").forEach(x=>x.classList.remove("focused"));
-  el.focusPill.classList.remove("on");
+  el.focusBar.classList.remove("on");
+  el.newViewBtn.classList.remove("on");
+  el.hudLeft.classList.remove("locked");
   hideDock();
   setTool("select");
   if(state.preFocusCam){ state.cam = {...state.preFocusCam}; applyCam(true); }
   else fit();
+}
+
+/* ---------- 聚焦态导航：页签 / 返回全览 / 新建视图「＋」 ---------- */
+function renderTabs(){
+  const tabs = [];
+  if(state.cover) tabs.push({id:"cover", label:"封面"});
+  state.boards.forEach((b,i)=>tabs.push({id:b.id, label:"P"+(i+1)}));
+  el.fbTabs.innerHTML = tabs.map(t=>
+    `<button class="fb-tab${t.id===state.focusId?" active":""}" data-goto="${t.id}" title="${t.label}">${t.label}</button>`).join("");
+}
+function positionNewViewBtn(){
+  const vw = el.viewport.clientWidth, vh = el.viewport.clientHeight;
+  const focused = state.focusId==="cover"
+    ? el.world.querySelector(".board.cover")
+    : el.world.querySelector(`.board[data-id="${state.focusId}"]`);
+  if(!focused){ el.newViewBtn.classList.remove("on"); return; }
+  const s = state.cam.s;
+  const x0 = state.focusId==="cover" ? (focused._x||0) : (state.boards.find(x=>x.id===state.focusId)||{})._x;
+  const rightEdge = state.cam.x + (x0 + BOARD_W)*s;
+  el.newViewBtn.style.left = clamp(rightEdge + 18, 14, vw - 66) + "px";
+  el.newViewBtn.style.top = clamp(vh/2 - 26, 70, vh - 70) + "px";
+  el.newViewBtn.classList.add("on");
 }
 
 /* ---------- 工具切换 ---------- */
@@ -1257,10 +1354,14 @@ let dockPlaced = false;
 
 function showDock(){
   if(!dockPlaced){
-    const b = state.boards.find(x=>x.id===state.focusId);
     const vw = el.viewport.clientWidth, vh = el.viewport.clientHeight;
-    if(b){
-      const boardLeft = state.cam.x + b._x*state.cam.s;
+    const node = state.focusId==="cover"
+      ? el.world.querySelector(".board.cover")
+      : el.world.querySelector(`.board[data-id="${state.focusId}"]`);
+    const b = state.focusId==="cover" ? state.cover : state.boards.find(x=>x.id===state.focusId);
+    if(node && b){
+      const x0 = state.focusId==="cover" ? (node._x||0) : b._x;
+      const boardLeft = state.cam.x + x0*state.cam.s;
       dock.style.left = clamp(boardLeft - 76 - 24, 14, vw - 100) + "px";
       dock.style.top = clamp(vh/2 - 150, 70, vh - 330) + "px";
     }
@@ -1318,7 +1419,7 @@ function makeDraggable(panel, handle){
 }
 
 /* ---------- 视图管理 ---------- */
-function addView(){
+function addView(focusNew){
   const b = { id:"b"+(idSeed++), img:null, view:"新建视图", items:[] };
   state.boards.push(b);
   const d = boardEl(b);
@@ -1328,6 +1429,7 @@ function addView(){
   d.animate([{opacity:0, transform:`translate(${b._x}px,0) scale(.96)`},{opacity:1, transform:`translate(${b._x}px,0) scale(1)`}],
     {duration:450, easing:"cubic-bezier(.22,1,.36,1)"});
   toast(`已新建视图 P${state.boards.length} · 编号顺延`);
+  if(focusNew) setTimeout(()=>focusBoard(b.id), 80);  // 递进插入后自动聚焦新页
 }
 function delView(id){
   const idx = state.boards.findIndex(b=>b.id===id);
@@ -1417,10 +1519,11 @@ function addPoint(id, fx, fy){
 /* ---------- 事件：滚轮 / 平移 / 拖拽排序 ---------- */
 el.viewport.addEventListener("wheel", e=>{
   e.preventDefault();
+  if(state.mode==="focus") return;   // 聚焦态禁用缩放：画板固定适应视口
   const r = el.viewport.getBoundingClientRect();
   const px = e.clientX - r.left, py = e.clientY - r.top;
   const factor = Math.exp(-e.deltaY * 0.0016);
-  zoomAt(px, py, state.cam.s * factor);   // 缩放锚点固定为光标
+  zoomAt(px, py, state.cam.s * factor);   // 缩放锚点固定为光标（仅全览态）
 }, {passive:false});
 
 let spaceDown = false;
@@ -1501,12 +1604,12 @@ window.addEventListener("pointerup", e=>{
   if(drag) endBoardDrag(e);
 });
 
-/* 双击进入聚焦（封面除外：双击封面重开信息表单） */
+/* 双击：封面重开信息表单（自动聚焦封面）；视图板进入聚焦 */
 el.world.addEventListener("dblclick", e=>{
   const board = e.target.closest(".board");
   if(!board) return;
   if(board.classList.contains("cover")){
-    if(state.cover && !state.cover.preview) startWizard("edit");
+    if(state.cover) startWizard("edit");
     return;
   }
   if(state.mode==="overview"){ focusBoard(board.dataset.id); }
@@ -1661,6 +1764,13 @@ document.getElementById("st-new").addEventListener("click", ()=>{
 });
 document.getElementById("wz-ok").addEventListener("click", confirmWizard);
 document.getElementById("wz-cancel").addEventListener("click", cancelWizard);
+/* 聚焦态导航：返回全览 / 页签切换 / 「＋」新建视图 */
+document.getElementById("fb-back").addEventListener("click", ()=>overview());
+el.fbTabs.addEventListener("click", e=>{
+  const t = e.target.closest(".fb-tab");
+  if(t) focusBoard(t.dataset.goto);
+});
+el.newViewBtn.addEventListener("click", ()=>addView(true));
 ["wz-name","wz-version","wz-date","wz-author","wz-org","wz-note"].forEach(id=>{
   document.getElementById(id).addEventListener("input", ()=>{
     syncWizardToCover();
@@ -1682,10 +1792,12 @@ window.addEventListener("keydown", e=>{
   if(e.key==="e"||e.key==="E") setTool("dropper");
   if(e.key==="f"||e.key==="F"||e.key==="0"){ overview(); fit(); }
   if(e.key==="+"||e.key==="="){
+    if(state.mode!=="overview") return;   // 缩放仅全览态
     const r = el.viewport.getBoundingClientRect();
     zoomAt(r.width/2, r.height/2, state.cam.s*1.25);
   }
   if(e.key==="-"||e.key==="_"){
+    if(state.mode!=="overview") return;
     const r = el.viewport.getBoundingClientRect();
     zoomAt(r.width/2, r.height/2, state.cam.s/1.25);
   }
