@@ -6,7 +6,7 @@
 <title>Finis · 画板式规格书编辑器 · 交互原型</title>
 <style>
   :root{
-    --paper:#F2F0EA;
+    --paper:#F2F1EC;
     --bar:#F7F5EF;
     --ink:#161616;
     --muted:#6B665A;
@@ -55,12 +55,7 @@
   .viewport{
     position:absolute;top:56px;left:0;right:0;bottom:0;
     overflow:hidden;cursor:default;
-    background:
-      linear-gradient(rgba(30,28,22,.045) 1px,transparent 1px),
-      linear-gradient(90deg,rgba(30,28,22,.045) 1px,transparent 1px),
-      linear-gradient(rgba(30,28,22,.028) 1px,transparent 1px),
-      linear-gradient(90deg,rgba(30,28,22,.028) 1px,transparent 1px);
-    background-size:120px 120px,120px 120px,24px 24px,24px 24px;
+    background:var(--paper);
   }
   .viewport.panning{cursor:grabbing;}
   .viewport.space-ready{cursor:grab;}
@@ -301,10 +296,10 @@
     width:76px;background:#14150F;border-radius:18px;padding:12px 10px;
     display:flex;flex-direction:column;align-items:center;gap:9px;
     box-shadow:0 26px 64px rgba(16,16,10,.42);
-    opacity:0;transform:scale(.94);pointer-events:none;
-    transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1);
+    opacity:0;visibility:hidden;transform:scale(.94);pointer-events:none;
+    transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1),visibility 0s linear .32s;
   }
-  .tool-dock.on{opacity:1;transform:scale(1);pointer-events:auto;}
+  .tool-dock.on{opacity:1;visibility:visible;transform:scale(1);pointer-events:auto;transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1),visibility 0s;}
   .tool-dock.dragging{transition:none;}
   .dock-grip{
     width:100%;height:16px;display:flex;align-items:center;justify-content:center;gap:4px;
@@ -330,10 +325,10 @@
     position:absolute;right:26px;top:88px;width:318px;z-index:38;
     background:#14150F;border-radius:16px;padding:16px 16px 14px;
     box-shadow:0 30px 70px rgba(16,16,10,.42);color:#E8E6DA;
-    opacity:0;transform:translateY(-10px);pointer-events:none;
-    transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1);
+    opacity:0;visibility:hidden;transform:translateY(-10px);pointer-events:none;
+    transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1),visibility 0s linear .32s;
   }
-  .color-lib.on{opacity:1;transform:none;pointer-events:auto;}
+  .color-lib.on{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1),visibility 0s;}
   .color-lib.dragging{transition:none;}
   .cl-head{display:flex;align-items:center;gap:9px;cursor:grab;margin-bottom:6px;}
   .cl-head:active{cursor:grabbing;}
@@ -365,6 +360,189 @@
     box-shadow:0 0 0 2px rgba(198,242,78,.75),0 12px 28px rgba(30,28,22,.12);
   }
 
+  /* 次级按钮（汇总表） */
+  .btn-secondary{
+    height:36px;padding:0 18px;border-radius:10px;border:1px solid var(--line);
+    background:#fff;color:var(--ink);font-size:14px;font-weight:600;
+    cursor:pointer;font-family:var(--font-sans);transition:all .15s;
+  }
+  .btn-secondary:hover{border-color:#B4DE43;transform:translateY(-1px);}
+
+  /* 启动屏 */
+  .startup{
+    position:absolute;inset:0;z-index:60;background:var(--paper);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+    transition:opacity .4s ease;
+  }
+  .startup.off{opacity:0;pointer-events:none;}
+  .startup .st-chip{
+    background:var(--accent);color:#14180B;font-weight:800;font-size:19px;
+    letter-spacing:.14em;padding:9px 20px;border-radius:10px;margin-bottom:34px;
+  }
+  .startup h1{font-size:52px;font-weight:800;letter-spacing:.01em;margin-bottom:12px;}
+  .startup .st-sub{
+    font-family:var(--font-mono);font-size:13px;letter-spacing:.22em;color:var(--muted);
+    margin-bottom:44px;
+  }
+  .startup .st-actions{display:flex;gap:16px;}
+  .st-btn{
+    height:52px;padding:0 38px;border-radius:13px;font-size:17px;font-weight:700;
+    cursor:pointer;font-family:var(--font-sans);transition:all .16s;border:1px solid var(--line);
+    background:#fff;color:var(--ink);
+  }
+  .st-btn:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(28,26,20,.12);}
+  .st-btn.primary{background:var(--accent-deep);color:#fff;border-color:var(--accent-deep);}
+  .startup .st-hint{
+    margin-top:40px;font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;color:var(--muted);
+  }
+
+  /* 封面向导（右浮窗表单） */
+  .wizard{
+    position:absolute;right:34px;top:88px;width:336px;z-index:42;
+    background:#14150F;border-radius:16px;padding:18px 18px 16px;color:#E8E6DA;
+    box-shadow:0 30px 70px rgba(16,16,10,.42);
+    opacity:0;visibility:hidden;transform:translateY(-10px);pointer-events:none;
+    transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1),visibility 0s linear .32s;
+  }
+  .wizard.on{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1),visibility 0s;}
+  .wz-head{display:flex;align-items:center;gap:9px;margin-bottom:4px;cursor:grab;}
+  .wz-head .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;}
+  .wz-head b{font-family:var(--font-mono);font-size:12px;letter-spacing:.16em;}
+  .wz-sub{font-size:13px;color:#9B988A;margin-bottom:12px;}
+  .wz-field{margin-bottom:10px;}
+  .wz-field label{
+    display:block;font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;
+    color:#9B988A;margin-bottom:5px;
+  }
+  .wz-field label i{font-style:normal;color:#8C8A7C;margin-left:6px;}
+  .wz-field input{
+    width:100%;height:38px;border-radius:10px;border:1px solid #2E3025;background:#1C1D15;
+    color:#E8E6DA;font-size:14px;padding:0 12px;font-family:var(--font-sans);outline:none;
+  }
+  .wz-field input:focus{border-color:var(--accent);}
+  .wz-row{display:flex;gap:10px;}
+  .wz-row .wz-field{flex:1;}
+  .wz-actions{display:flex;gap:10px;margin-top:14px;}
+  .wz-ok{
+    flex:1;height:42px;border-radius:10px;border:none;background:var(--accent);
+    color:#14180B;font-size:15px;font-weight:700;cursor:pointer;font-family:var(--font-sans);
+    transition:transform .12s;
+  }
+  .wz-ok:hover{transform:translateY(-1px);}
+  .wz-cancel{
+    height:42px;padding:0 20px;border-radius:10px;border:1px solid #2E3025;background:transparent;
+    color:#B4B1A2;font-size:14px;cursor:pointer;font-family:var(--font-sans);
+  }
+  .wz-cancel:hover{color:#fff;border-color:#4A4C3E;}
+
+  /* 汇总表（近全屏面板） */
+  .summary-panel{
+    position:absolute;left:38px;right:38px;top:30px;bottom:30px;z-index:44;
+    background:#fff;border-radius:16px;overflow:hidden;
+    box-shadow:0 40px 110px rgba(20,20,14,.34);
+    display:flex;flex-direction:column;
+    opacity:0;visibility:hidden;transform:scale(.985);pointer-events:none;
+    transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1),visibility 0s linear .32s;
+  }
+  .summary-panel.on{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1),visibility 0s;}
+  .sm-head{
+    background:#111211;color:#F4F3EE;display:flex;align-items:center;gap:16px;
+    padding:18px 26px;border-bottom:3px solid var(--accent);flex:none;
+  }
+  .sm-head h2{font-size:22px;font-weight:800;}
+  .sm-head .sm-meta{font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;color:#9B988A;}
+  .sm-close{
+    margin-left:auto;width:36px;height:36px;border-radius:9px;border:1px solid #33352F;
+    background:transparent;color:#B9B7AC;font-size:17px;cursor:pointer;
+  }
+  .sm-close:hover{border-color:var(--accent);color:var(--accent);}
+  .sm-body{flex:1;overflow:auto;padding:10px 26px 20px;}
+  .sm-table{width:100%;border-collapse:collapse;}
+  .sm-table th{
+    font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;color:#8A8478;
+    text-align:left;padding:14px 12px;border-bottom:1px solid var(--line);font-weight:600;
+    position:sticky;top:0;background:#fff;
+  }
+  .sm-table td{
+    padding:13px 12px;border-bottom:1px solid #F0EEE7;font-size:14px;color:#33322D;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;
+  }
+  .sm-table tbody tr{cursor:pointer;transition:background .14s;}
+  .sm-table tbody tr:nth-child(even){background:#FAFAF7;}
+  .sm-table tbody tr:hover{background:rgba(198,242,78,.18);}
+  .sm-table .hex{font-family:var(--font-mono);font-size:12.5px;color:#55524A;letter-spacing:.03em;}
+  .sm-table .sw{
+    display:inline-block;width:13px;height:13px;border-radius:50%;
+    border:1px solid rgba(20,20,18,.18);margin-right:8px;vertical-align:-2px;
+  }
+  .sm-table .vtag{
+    font-family:var(--font-mono);font-size:11.5px;letter-spacing:.1em;color:#4A5A1C;
+    background:rgba(198,242,78,.4);border-radius:6px;padding:3px 8px;
+  }
+  .sm-foot{
+    flex:none;padding:12px 26px;border-top:1px solid var(--line);
+    font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;color:var(--muted);
+  }
+  .sm-empty{padding:60px 0;text-align:center;color:var(--muted);font-size:15px;}
+
+  /* 封面画板 */
+  .board.cover .board-body{padding:44px 56px 40px;}
+  .cover-wrap{flex:1;display:flex;flex-direction:column;position:relative;}
+  .cover-main{flex:1;display:flex;gap:60px;}
+  .cover-left{flex:1.25;display:flex;flex-direction:column;justify-content:center;}
+  .cover-kicker{
+    font-family:var(--font-mono);font-size:14px;letter-spacing:.24em;color:#8A8478;margin-bottom:18px;
+  }
+  .cover-title{font-size:58px;font-weight:800;letter-spacing:.01em;line-height:1.12;}
+  .cover-sub{font-size:19px;font-weight:600;color:#55524A;margin-top:12px;}
+  .cover-rule{width:120px;height:5px;background:var(--accent);border-radius:3px;margin:26px 0;}
+  .cover-meta{display:flex;flex-direction:column;gap:11px;}
+  .cover-meta .mrow{display:flex;align-items:baseline;gap:16px;}
+  .cover-meta .mk{
+    font-family:var(--font-mono);font-size:13px;letter-spacing:.16em;color:#8A8478;width:74px;flex:none;
+  }
+  .cover-meta .mv{font-size:19px;font-weight:700;color:#22221E;}
+  .cover-right{
+    flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:14px;
+  }
+  .cover-brand{
+    background:var(--accent);color:#14180B;font-weight:800;font-size:34px;
+    letter-spacing:.16em;padding:12px 26px;border-radius:12px;
+  }
+  .cover-brand-sub{
+    font-family:var(--font-mono);font-size:13px;letter-spacing:.22em;color:#8A8478;
+  }
+  .cover-toc{
+    margin-top:20px;width:100%;border-top:1px solid var(--line);padding-top:16px;
+    display:flex;flex-direction:column;gap:10px;
+  }
+  .cover-toc .trow{display:flex;align-items:baseline;gap:12px;font-size:15px;color:#44423B;}
+  .cover-toc .tno{
+    font-family:var(--font-mono);font-size:12.5px;letter-spacing:.12em;color:#14180B;
+    background:rgba(198,242,78,.55);border-radius:6px;padding:2px 8px;flex:none;
+  }
+  .cover-toc .thint{font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;color:#8A8478;}
+  .cover-foot{
+    display:flex;justify-content:space-between;align-items:center;
+    border-top:1px solid var(--line);padding-top:16px;
+    font-family:var(--font-mono);font-size:13px;letter-spacing:.18em;color:#8A8478;
+  }
+  .board.cover.preview{opacity:.55;}
+  .board.cover.preview .board-body{outline:2px dashed #C9C3B1;outline-offset:-8px;border-radius:6px;}
+  .board.cover.preview .board-actions{display:none;}
+
+  /* 跳转高亮 */
+  .card.jump{animation:jumpPulse 1.5s ease;}
+  .anchor.jump{animation:anchorJump 1.5s ease;}
+  @keyframes jumpPulse{
+    0%{box-shadow:0 0 0 6px rgba(198,242,78,.9),0 12px 28px rgba(30,28,22,.12);}
+    100%{box-shadow:0 0 0 2px rgba(198,242,78,.75),0 12px 28px rgba(30,28,22,.12);}
+  }
+  @keyframes anchorJump{
+    0%{transform:translate(-50%,-50%) scale(2);}
+    100%{transform:translate(-50%,-50%) scale(1);}
+  }
+
   /* Toast */
   .toast-wrap{
     position:absolute;left:50%;bottom:76px;transform:translateX(-50%);z-index:50;
@@ -394,7 +572,8 @@
 <header class="toolbar">
   <div class="brand"><b>Finis</b><span>BOARD SPEC · 原型</span></div>
   <div class="spacer"></div>
-  <div class="book-chip">整册 · <b id="book-count">3</b> 页</div>
+  <div class="book-chip">整册 · <b id="book-count">0</b> 页</div>
+  <button class="btn-secondary" id="btn-summary">汇总表</button>
   <button class="btn-export" id="btn-export">导出</button>
 </header>
 
@@ -450,16 +629,68 @@
       <div class="zval" id="zoom-val">100%</div>
       <button class="zbtn" id="zoom-in">＋</button>
       <button class="zfit" id="zoom-fit">适应</button>
-      <div class="anchor-toggle">
-        <span class="lbl">缩放锚点</span>
-        <div class="seg" id="anchor-seg">
-          <button class="on" data-anchor="cursor">光标</button>
-          <button data-anchor="center">画布中心</button>
-        </div>
-      </div>
     </div>
     <div class="hud-hint"><b>双击画板</b> 进入聚焦 · <b>Esc</b> 返回全览 · <b>滚轮</b> 缩放 · <b>空格/中键</b> 平移 · <b>拖顶栏</b> 重排</div>
     <div style="width:280px"></div>
+  </div>
+
+  <div class="startup" id="startup">
+    <div class="st-chip">FINIS</div>
+    <h1>画板式规格书编辑器</h1>
+    <div class="st-sub">BOARD SPEC EDITOR · 交互原型</div>
+    <div class="st-actions">
+      <button class="st-btn" id="st-open">打开</button>
+      <button class="st-btn primary" id="st-new">新建</button>
+    </div>
+    <div class="st-hint">拖入产品图即可导入 · 原型内均为示例假数据</div>
+  </div>
+
+  <div class="wizard" id="wizard">
+    <div class="wz-head" id="wz-head">
+      <span class="dot"></span>
+      <b>COVER INFO · 封面信息</b>
+    </div>
+    <div class="wz-sub">填写规格书封面元信息，右侧画板实时预览</div>
+    <div class="wz-field">
+      <label>项目名 <i>必填</i></label>
+      <input id="wz-name" placeholder="如：头戴式无线耳机">
+    </div>
+    <div class="wz-row">
+      <div class="wz-field">
+        <label>版本</label>
+        <input id="wz-version" value="CMF V1">
+      </div>
+      <div class="wz-field">
+        <label>日期</label>
+        <input id="wz-date" value="2026-12-17">
+      </div>
+    </div>
+    <div class="wz-field">
+      <label>作者</label>
+      <input id="wz-author" placeholder="作者 / 工号">
+    </div>
+    <div class="wz-field">
+      <label>编制单位 <i>选填</i></label>
+      <input id="wz-org" placeholder="如：FINIS ID Team">
+    </div>
+    <div class="wz-field">
+      <label>备注 <i>选填</i></label>
+      <input id="wz-note" placeholder="备注信息">
+    </div>
+    <div class="wz-actions">
+      <button class="wz-ok" id="wz-ok">确认</button>
+      <button class="wz-cancel" id="wz-cancel">取消</button>
+    </div>
+  </div>
+
+  <div class="summary-panel" id="summary-panel">
+    <div class="sm-head">
+      <h2>CMF 规格汇总表</h2>
+      <div class="sm-meta" id="sm-meta">共 0 条 · 0 个视图</div>
+      <button class="sm-close" id="sm-close" title="关闭（Esc）">×</button>
+    </div>
+    <div class="sm-body" id="sm-body"></div>
+    <div class="sm-foot">双击行跳转对应标注（聚焦态）· ESC 关闭</div>
   </div>
 
   <div class="toast-wrap" id="toast-wrap"></div>
@@ -484,30 +715,31 @@ const BOARD_W = 1188, BOARD_H = 840, GAP = 150;
 /* ---------- 假数据 ---------- */
 const DEMO = [
   { id:"b1", img:"main", view:"主视图", items:[
-    { no:1, name:"头梁包胶",   c:{n:"暖米白",hex:"#EFECE6"}, m:"医用液态硅胶 LSR",        f:"精密包胶 + 哑光防污涂层", ax:.52, ay:.17 },
-    { no:2, name:"伸缩滑轨",   c:{n:"星灰色",hex:"#B9BDC4"}, m:"不锈钢 304",              f:"拉丝 + PVD 镀钛",         ax:.66, ay:.37 },
-    { no:3, name:"耳壳主体",   c:{n:"暖米白",hex:"#F2EFE9"}, m:"PC+ABS 注塑",             f:"细砂咬花 + UV 喷涂",      ax:.585,ay:.55 },
-    { no:4, name:"充电口饰圈", c:{n:"深空灰",hex:"#6B7280"}, m:"铝合金 ADC12",            f:"阳极氧化 + 激光镭雕",     ax:.375,ay:.72 },
+    { no:1, name:"头梁包胶",   c:{n:"暖米白",hex:"#EFECE6"}, m:"医用液态硅胶 LSR",        f:"精密包胶 + 哑光防污涂层", n:"色差 ΔE≤1.0", ax:.52, ay:.17 },
+    { no:2, name:"伸缩滑轨",   c:{n:"星灰色",hex:"#B9BDC4"}, m:"不锈钢 304",              f:"拉丝 + PVD 镀钛", n:"色差 ΔE≤1.0", ax:.66, ay:.37 },
+    { no:3, name:"耳壳主体",   c:{n:"暖米白",hex:"#F2EFE9"}, m:"PC+ABS 注塑",             f:"细砂咬花 + UV 喷涂", n:"色差 ΔE≤1.0", ax:.585,ay:.55 },
+    { no:4, name:"充电口饰圈", c:{n:"深空灰",hex:"#6B7280"}, m:"铝合金 ADC12",            f:"阳极氧化 + 激光镭雕", n:"色差 ΔE≤1.0", ax:.375,ay:.72 },
   ]},
   { id:"b2", img:"top", view:"俯视图", items:[
-    { no:5, name:"头梁顶面", c:{n:"暖米白",hex:"#F2EFE9"}, m:"PC+ABS 注塑",        f:"细砂咬花 + 丝印",           ax:.50, ay:.13 },
-    { no:6, name:"耳垫面套", c:{n:"浅冷灰",hex:"#D9DBDE"}, m:"记忆海绵 + 超纤蛋白皮", f:"3D 针织 + 防污疏油涂层", ax:.64, ay:.66 },
-    { no:7, name:"侧壳按键", c:{n:"石墨黑",hex:"#2B2F36"}, m:"PBT + IMD",          f:"镭雕字符 + 蚀纹",           ax:.33, ay:.75 },
+    { no:5, name:"头梁顶面", c:{n:"暖米白",hex:"#F2EFE9"}, m:"PC+ABS 注塑",        f:"细砂咬花 + 丝印", n:"色差 ΔE≤1.0", ax:.50, ay:.13 },
+    { no:6, name:"耳垫面套", c:{n:"浅冷灰",hex:"#D9DBDE"}, m:"记忆海绵 + 超纤蛋白皮", f:"3D 针织 + 防污疏油涂层", n:"色差 ΔE≤1.0", ax:.64, ay:.66 },
+    { no:7, name:"侧壳按键", c:{n:"石墨黑",hex:"#2B2F36"}, m:"PBT + IMD",          f:"镭雕字符 + 蚀纹", n:"色差 ΔE≤1.0", ax:.33, ay:.75 },
   ]},
   { id:"b3", img:"detail", view:"细节图", items:[
-    { no:8, name:"转轴装饰件", c:{n:"深空灰",hex:"#6B7280"}, m:"铝合金 ADC12",   f:"阳极氧化 + 喷砂", ax:.49,  ay:.11 },
-    { no:9, name:"状态指示灯", c:{n:"绯红",  hex:"#B8141E"}, m:"PC 透明注塑",    f:"透光染色 + 亮面", ax:.465, ay:.33 },
+    { no:8, name:"转轴装饰件", c:{n:"深空灰",hex:"#6B7280"}, m:"铝合金 ADC12",   f:"阳极氧化 + 喷砂", n:"色差 ΔE≤1.0", ax:.49,  ay:.11 },
+    { no:9, name:"状态指示灯", c:{n:"绯红",  hex:"#B8141E"}, m:"PC 透明注塑",    f:"透光染色 + 亮面", n:"色差 ΔE≤1.0", ax:.465, ay:.33 },
   ]},
 ];
 const IMPORT_POOL = [
-  { name:"导入部件 A", c:{n:"取样色",hex:"#BFC8D2"}, m:"点击输入材料成型", f:"点击输入表面处理", ax:.5, ay:.45 },
-  { name:"导入部件 B", c:{n:"取样色",hex:"#D9CFC2"}, m:"点击输入材料成型", f:"点击输入表面处理", ax:.62,ay:.62 },
+  { name:"导入部件 A", c:{n:"取样色",hex:"#BFC8D2"}, m:"点击输入材料成型", f:"点击输入表面处理", n:"色差 ΔE≤1.0", ax:.5, ay:.45 },
+  { name:"导入部件 B", c:{n:"取样色",hex:"#D9CFC2"}, m:"点击输入材料成型", f:"点击输入表面处理", n:"色差 ΔE≤1.0", ax:.62,ay:.62 },
 ];
 
 /* ---------- 状态 ---------- */
 const state = {
-  boards: JSON.parse(JSON.stringify(DEMO)),
-  seq: 9,
+  boards: [],
+  seq: 0,
+  cover: null,
   cam: { x:0, y:0, s:1 },
   mode: "overview",
   focusId: null,
@@ -698,6 +930,15 @@ function layout(animate=true){
     requestAnimationFrame(()=>requestAnimationFrame(()=>el.world.classList.remove("no-anim")));
   }
   let x = 0;
+  // 封面固定首位，不参与排序
+  const cv = el.world.querySelector(".board.cover");
+  if(cv){
+    cv._x = x;
+    if(!(drag && drag.moved && drag.id === "__cover__")){
+      cv.style.transform = `translate(${x}px,0)`;
+    }
+    x += BOARD_W + GAP;
+  }
   for(const b of state.boards){
     const d = el.world.querySelector(`.board[data-id="${b.id}"]`);
     b._x = x;
@@ -730,7 +971,213 @@ function renumber(){
     }
     b.index = i;
   });
-  el.bookCount.textContent = state.boards.length;
+  el.bookCount.textContent = state.boards.length + (state.cover ? 1 : 0);
+  updateCoverInfo();
+}
+
+/* ---------- 封面画板（固定序列首位） ---------- */
+function renderCover(){
+  if(!state.cover){
+    const old = el.world.querySelector(".board.cover");
+    if(old) old.remove();
+    return;
+  }
+  let cv = el.world.querySelector(".board.cover");
+  if(!cv){
+    cv = document.createElement("div");
+    cv.className = "board cover";
+    cv.innerHTML = `
+      <div class="board-tag">封面</div>
+      <div class="board-bar">
+        <span class="finis-chip">FINIS</span>
+        <span class="board-title">CMF 规格书 · 封面</span>
+        <span class="board-sub">A4 · 297×210</span>
+        <div class="board-actions">
+          <button class="bar-btn" data-act="edit-cover">编辑信息</button>
+        </div>
+      </div>
+      <div class="board-rule"></div>
+      <div class="board-body">
+        <div class="cover-wrap">
+          <div class="cover-main">
+            <div class="cover-left">
+              <div class="cover-kicker">SPEC BOOK · 规格书</div>
+              <h1 class="cover-title">未命名项目</h1>
+              <div class="cover-sub">CMF 规格书 · Specification Book</div>
+              <div class="cover-rule"></div>
+              <div class="cover-meta"></div>
+            </div>
+            <div class="cover-right">
+              <div class="cover-brand">FINIS</div>
+              <div class="cover-brand-sub">BOARD SPEC EDITOR</div>
+              <div class="cover-toc"></div>
+            </div>
+          </div>
+          <div class="cover-foot"><span>FINIS · CMF FLOW</span><span class="cv-foot-r">SPEC BOOK / 2026</span></div>
+        </div>
+      </div>`;
+    el.world.insertBefore(cv, el.world.firstChild);
+    cv.addEventListener("dblclick", ()=>{
+      if(state.cover && !state.cover.preview) startWizard("edit");
+    });
+  }
+  cv.classList.toggle("preview", !!state.cover.preview);
+  updateCoverInfo();
+}
+function updateCoverInfo(){
+  const cv = el.world.querySelector(".board.cover");
+  if(!cv || !state.cover) return;
+  const c = state.cover;
+  cv.querySelector(".cover-title").textContent = c.name || "未命名项目";
+  const rows = [["产品名", c.name || "—"], ["版本", c.version || "—"], ["日期", c.date || "—"]];
+  if(c.org) rows.push(["编制单位", c.org]);
+  if(c.author) rows.push(["作者", c.author]);
+  cv.querySelector(".cover-meta").innerHTML = rows.map(([k,v])=>
+    `<div class="mrow"><span class="mk">${k}</span><span class="mv">${v}</span></div>`).join("");
+  const toc = state.boards.map((b,i)=>
+    `<div class="trow"><span class="tno">P${i+1}</span><span>${b.view}（${b.items.length} 部件已关联）</span></div>`).join("");
+  cv.querySelector(".cover-toc").innerHTML =
+    toc || `<div class="thint">视图页生成后自动列入目录</div>`;
+  cv.querySelector(".cv-foot-r").textContent = `SPEC BOOK · ${c.version || "—"}`;
+}
+
+/* ---------- 启动屏 / 新建向导 ---------- */
+function hideStartup(){ document.getElementById("startup").classList.add("off"); }
+function showStartup(){ document.getElementById("startup").classList.remove("off"); }
+function hideWizard(){ document.getElementById("wizard").classList.remove("on"); }
+let wizardMode = "new";
+function syncWizardToCover(){
+  if(!state.cover) state.cover = { preview:true };
+  const c = state.cover;
+  c.name = document.getElementById("wz-name").value.trim();
+  c.version = document.getElementById("wz-version").value.trim();
+  c.date = document.getElementById("wz-date").value.trim();
+  c.author = document.getElementById("wz-author").value.trim();
+  c.org = document.getElementById("wz-org").value.trim();
+  c.note = document.getElementById("wz-note").value.trim();
+}
+function startWizard(mode){
+  wizardMode = mode;
+  const c = state.cover || { name:"", version:"CMF V1", date:"2026-12-17", author:"", org:"", note:"" };
+  document.getElementById("wz-name").value = c.name || "";
+  document.getElementById("wz-version").value = c.version || "CMF V1";
+  document.getElementById("wz-date").value = c.date || "2026-12-17";
+  document.getElementById("wz-author").value = c.author || "";
+  document.getElementById("wz-org").value = c.org || "";
+  document.getElementById("wz-note").value = c.note || "";
+  document.getElementById("wz-ok").textContent = mode === "edit" ? "更新封面" : "确认";
+  if(mode === "new"){
+    state.cover = { ...c, preview:true };
+    renderCover();
+    layout(false);
+    fit();
+  }
+  document.getElementById("wizard").classList.add("on");
+}
+function confirmWizard(){
+  syncWizardToCover();
+  const c = state.cover;
+  if(!c || (!c.name && wizardMode === "new")){
+    toast("请先填写项目名", false);
+    return;
+  }
+  c.preview = false;
+  if(wizardMode === "new"){
+    state.boards = [{ id:"b"+(idSeed++), img:null, view:"新建视图", items:[] }];
+    state.seq = 0;
+  }
+  hideWizard();
+  rebuildBook();
+  toast(wizardMode === "edit" ? "封面信息已更新" : "已生成封面 + P1 空画板");
+}
+function cancelWizard(){
+  hideWizard();
+  if(wizardMode === "new" && state.cover && state.cover.preview && !state.boards.length){
+    state.cover = null;
+    rebuildBook();
+    showStartup();
+    return;
+  }
+  if(state.cover) state.cover.preview = false;
+  renderCover();
+}
+
+/* ---------- 打开示例工程 / 重建书册 ---------- */
+function rebuildBook(){
+  el.world.querySelectorAll(".board").forEach(x=>x.remove());
+  renderCover();
+  for(const b of state.boards){ boardEl(b); renderBoard(b); }
+  layout(false);
+  renumber();
+  fit();
+}
+function openBook(){
+  state.cover = { name:"头戴式无线耳机", version:"CMF V1", date:"2026-12-17",
+                  author:"FINIS ID Team", org:"FINIS ID Team", note:"示例工程" };
+  state.boards = JSON.parse(JSON.stringify(DEMO));
+  state.seq = 9;
+  state.sel = null;
+  hideStartup();
+  hideWizard();
+  rebuildBook();
+  setTimeout(()=>{ state.boards.forEach(b=>geometry(b)); fit(); }, 260);
+  toast("已打开示例工程 · 整册 " + (state.boards.length + 1) + " 页");
+}
+
+/* ---------- 汇总表（近全屏面板） ---------- */
+function buildSummary(){
+  const body = document.getElementById("sm-body");
+  const rows = [];
+  state.boards.forEach((b,bi)=>{
+    b.items.forEach(it=>rows.push({it, bi, board:b}));
+  });
+  document.getElementById("sm-meta").textContent =
+    `共 ${rows.length} 条 · ${state.boards.length} 个视图`;
+  if(!rows.length){
+    body.innerHTML = `<div class="sm-empty">暂无标注数据 · 进入聚焦态打点后自动生成</div>`;
+    return;
+  }
+  let html = `<table class="sm-table"><thead><tr>
+    <th>#</th><th>部件名称</th><th>C · 颜色</th><th>M · 材料</th><th>F · 表面工艺</th><th>N · 控制项</th><th>视图</th>
+  </tr></thead><tbody>`;
+  for(const {it,bi,board} of rows){
+    html += `<tr data-board="${board.id}" data-no="${it.no}">
+      <td>${it.no}</td>
+      <td>${it.name}</td>
+      <td><span class="sw" style="background:${it.c.hex}"></span>${it.c.n} <span class="hex">${it.c.hex}</span></td>
+      <td>${it.m}</td>
+      <td>${it.f}</td>
+      <td>${it.n || "—"}</td>
+      <td><span class="vtag">P${bi+1} · ${board.view}</span></td>
+    </tr>`;
+  }
+  body.innerHTML = html + "</tbody></table>";
+}
+function openSummary(){
+  buildSummary();
+  document.getElementById("summary-panel").classList.add("on");
+}
+function closeSummary(){
+  document.getElementById("summary-panel").classList.remove("on");
+}
+function jumpTo(boardId, no){
+  closeSummary();
+  const b = state.boards.find(x=>x.id===boardId);
+  if(!b) return;
+  focusBoard(boardId);
+  setTimeout(()=>{
+    state.sel = {boardId, no};
+    renderBoard(b);
+    requestAnimationFrame(()=>{
+      const d = el.world.querySelector(`.board[data-id="${boardId}"]`);
+      if(!d) return;
+      const card = d.querySelector(`.card[data-no="${no}"]`);
+      const anchor = d.querySelector(`.anchor[data-no="${no}"]`);
+      if(card) card.classList.add("jump");
+      if(anchor) anchor.classList.add("jump");
+    });
+    toast(`已跳转 ${code(no)} · ${b.view}`);
+  }, 780);
 }
 
 /* ---------- 相机 ---------- */
@@ -750,7 +1197,7 @@ function zoomAt(px, py, ns){
   applyCam(false);
 }
 function fit(){
-  const n = state.boards.length + 1;
+  const n = state.boards.length + 1 + (state.cover ? 1 : 0);
   const totalW = n*BOARD_W + (n-1)*GAP;
   const vw = el.viewport.clientWidth, vh = el.viewport.clientHeight;
   const s = clamp(Math.min((vw-140)/totalW, (vh-160)/(BOARD_H+80)), .1, 4);
@@ -950,8 +1397,7 @@ function addPoint(id, fx, fy){
   const hex = sampleColor(b.img, fx, fy);
   const it = {
     no: state.seq, name:"未命名部件",
-    c:{n:"取样色", hex}, m:"点击输入材料成型", f:"点击输入表面处理",
-    ax:fx, ay:fy
+    c:{n:"取样色", hex}, m:"点击输入材料成型", f:"点击输入表面处理", n:"色差 ΔE≤1.0", ax:fx, ay:fy
   };
   b.items.push(it);
   renderBoard(b);
@@ -972,10 +1418,9 @@ function addPoint(id, fx, fy){
 el.viewport.addEventListener("wheel", e=>{
   e.preventDefault();
   const r = el.viewport.getBoundingClientRect();
-  let px = e.clientX - r.left, py = e.clientY - r.top;
-  if(state.zoomAnchor === "center"){ px = r.width/2; py = r.height/2; }
+  const px = e.clientX - r.left, py = e.clientY - r.top;
   const factor = Math.exp(-e.deltaY * 0.0016);
-  zoomAt(px, py, state.cam.s * factor);
+  zoomAt(px, py, state.cam.s * factor);   // 缩放锚点固定为光标
 }, {passive:false});
 
 let spaceDown = false;
@@ -986,13 +1431,13 @@ el.viewport.addEventListener("pointerdown", e=>{
   const btn = e.target.closest("button");
   if(btn) return;
 
-  // 拖拽排序：仅顶栏（全览态）
-  if(bar && board && state.mode==="overview" && e.button===0){
+  // 拖拽排序：仅顶栏（全览态）；封面固定首位不参与排序
+  if(bar && board && state.mode==="overview" && e.button===0 && !board.classList.contains("cover")){
     startBoardDrag(e, board);
     return;
   }
   // 平移：背景 / 空格 / 中键（浮层 UI 不触发平移）
-  const floatUI = e.target.closest(".tool-dock, .color-lib, .hud, .focus-pill, .toast-wrap");
+  const floatUI = e.target.closest(".tool-dock, .color-lib, .hud, .focus-pill, .toast-wrap, .summary-panel, .wizard, .startup");
   const isBg = !board && !floatUI && !e.target.closest(".placeholder");
   if(e.button===1 || (e.button===0 && (spaceDown || isBg))){
     pan = {sx:e.clientX, sy:e.clientY, cx:state.cam.x, cy:state.cam.y};
@@ -1056,10 +1501,15 @@ window.addEventListener("pointerup", e=>{
   if(drag) endBoardDrag(e);
 });
 
-/* 双击进入聚焦 */
+/* 双击进入聚焦（封面除外：双击封面重开信息表单） */
 el.world.addEventListener("dblclick", e=>{
   const board = e.target.closest(".board");
-  if(board && state.mode==="overview"){ focusBoard(board.dataset.id); }
+  if(!board) return;
+  if(board.classList.contains("cover")){
+    if(state.cover && !state.cover.preview) startWizard("edit");
+    return;
+  }
+  if(state.mode==="overview"){ focusBoard(board.dataset.id); }
 });
 
 /* 拖拽排序实现 */
@@ -1136,8 +1586,9 @@ el.world.addEventListener("click", e=>{
   const board = e.target.closest(".board");
   const btn = e.target.closest("button");
   if(btn && board){
-    const id = board.dataset.id;
     const act = btn.dataset.act;
+    if(act==="edit-cover"){ startWizard("edit"); return; }
+    const id = board.dataset.id;
     if(act==="del") delView(id);
     else if(act==="clear") clearView(id);
     else if(act==="import") importImage(id);
@@ -1184,7 +1635,7 @@ colorLib.addEventListener("click", e=>{
   }
 });
 document.getElementById("btn-export").addEventListener("click", ()=>{
-  toast(`整册 ${state.boards.length} 页已就绪`);
+  toast(`整册 ${state.boards.length + (state.cover?1:0)} 页已就绪`);
 });
 document.getElementById("zoom-in").addEventListener("click", ()=>{
   const r = el.viewport.getBoundingClientRect();
@@ -1195,19 +1646,37 @@ document.getElementById("zoom-out").addEventListener("click", ()=>{
   zoomAt(r.width/2, r.height/2, state.cam.s/1.25);
 });
 document.getElementById("zoom-fit").addEventListener("click", ()=>{ overview(); fit(); });
-document.getElementById("anchor-seg").addEventListener("click", e=>{
-  const b = e.target.closest("button");
-  if(!b) return;
-  state.zoomAnchor = b.dataset.anchor;
-  document.querySelectorAll("#anchor-seg button").forEach(x=>x.classList.toggle("on", x===b));
-  toast(`缩放锚点已切换为「${b.textContent}」`);
+/* 汇总表入口 */
+document.getElementById("btn-summary").addEventListener("click", ()=>openSummary());
+document.getElementById("sm-close").addEventListener("click", closeSummary);
+document.getElementById("sm-body").addEventListener("dblclick", e=>{
+  const tr = e.target.closest("tr[data-board]");
+  if(tr) jumpTo(tr.dataset.board, Number(tr.dataset.no));
+});
+/* 启动屏 / 向导 */
+document.getElementById("st-open").addEventListener("click", ()=>openBook());
+document.getElementById("st-new").addEventListener("click", ()=>{
+  hideStartup();
+  startWizard("new");
+});
+document.getElementById("wz-ok").addEventListener("click", confirmWizard);
+document.getElementById("wz-cancel").addEventListener("click", cancelWizard);
+["wz-name","wz-version","wz-date","wz-author","wz-org","wz-note"].forEach(id=>{
+  document.getElementById(id).addEventListener("input", ()=>{
+    syncWizardToCover();
+    updateCoverInfo();
+  });
 });
 
 /* ---------- 键盘 ---------- */
 window.addEventListener("keydown", e=>{
   if(e.target && (e.target.tagName==="INPUT" || e.target.tagName==="TEXTAREA")) return;
   if(e.code==="Space"){ spaceDown = true; el.viewport.classList.add("space-ready"); e.preventDefault(); }
-  if(e.key==="Escape"){ overview(); }
+  if(e.key==="Escape"){
+    if(document.getElementById("summary-panel").classList.contains("on")){ closeSummary(); return; }
+    if(document.getElementById("wizard").classList.contains("on")){ cancelWizard(); return; }
+    overview();
+  }
   if(e.key==="v"||e.key==="V") setTool("select");
   if(e.key==="a"||e.key==="A") setTool("point");
   if(e.key==="e"||e.key==="E") setTool("dropper");
@@ -1227,10 +1696,6 @@ window.addEventListener("keyup", e=>{
 
 /* ---------- 初始渲染 ---------- */
 function boot(){
-  for(const b of state.boards){
-    boardEl(b);
-    renderBoard(b);
-  }
   // 新建视图占位画板
   const ph = document.createElement("div");
   ph.className = "placeholder";
@@ -1248,10 +1713,9 @@ function boot(){
   fit();
   makeDraggable(dock, document.getElementById("dock-grip"));
   makeDraggable(colorLib, document.getElementById("cl-head"));
-  setTimeout(()=>{
-    state.boards.forEach(b=>geometry(b));
-    fit();
-  }, 260);
+  makeDraggable(document.getElementById("wizard"), document.getElementById("wz-head"));
+  // 初始 = 启动屏（打开 / 新建）
+  showStartup();
 }
 boot();
 window.addEventListener("resize", ()=>applyCam(false));
@@ -1261,8 +1725,9 @@ window.ZWORK43 = {
   state, fit, focusBoard, overview,
   addView, delView, clearView, importImage, addPoint,
   setTool, toggleLibrary, showDock, hideDock,
-  exportBook(){ toast(`整册 ${state.boards.length} 页已就绪`); },
-  setAnchor(mode){ state.zoomAnchor = mode; },
+  openBook, startWizard, confirmWizard, cancelWizard,
+  openSummary, closeSummary, jumpTo,
+  exportBook(){ toast(`整册 ${state.boards.length + (state.cover?1:0)} 页已就绪`); },
   zoom(f){ const r = el.viewport.getBoundingClientRect(); zoomAt(r.width/2, r.height/2, f); },
 };
 </script>
