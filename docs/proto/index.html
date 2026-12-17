@@ -56,6 +56,7 @@
     position:absolute;top:56px;left:0;right:0;bottom:0;
     overflow:hidden;cursor:default;
     background:var(--paper);
+    touch-action:none;
   }
   .viewport.panning{cursor:grabbing;}
   .viewport.space-ready{cursor:grab;}
@@ -77,7 +78,15 @@
     background:rgba(255,255,255,.8);padding:3px 12px;border-radius:8px;
     transform:scale(var(--tag-s,1));transform-origin:0 100%;
     transition:color .2s;
+    display:flex;align-items:center;gap:10px;
   }
+  .tag-edit{
+    font-family:var(--font-sans);font-size:13px;letter-spacing:0;color:#5B5648;
+    background:#fff;border:1px solid var(--line);border-radius:7px;padding:3px 11px;
+    cursor:pointer;transition:all .15s;
+  }
+  .tag-edit:hover{border-color:#B4DE43;color:#3E5210;}
+  body.touch .tag-edit{display:inline-block;}
   .board-tag.flash{animation:tagFlash .9s ease;}
   @keyframes tagFlash{
     0%{color:var(--ink);background:rgba(198,242,78,.85);}
@@ -567,6 +576,59 @@
     100%{transform:translate(-50%,-50%) scale(1);}
   }
 
+  /* 抽屉握把（移动端：封面信息卡 / 汇总表底部抽屉） */
+  .drawer-grip{display:none;flex:none;cursor:grab;touch-action:none;}
+  .drawer-grip::before{
+    content:"";display:block;width:46px;height:5px;border-radius:3px;margin:2px auto 10px;
+  }
+  .wizard .drawer-grip::before{background:#4A4C3E;}
+  .summary-panel .drawer-grip::before{background:#C9C4B4;margin-top:12px;}
+
+  /* ============ 触屏 / 小屏适配（PC 零改动） ============ */
+  @media (max-width:720px), (pointer:coarse){
+    .brand span{display:none;}
+    .book-chip{font-size:11px;padding:6px 11px;}
+    .btn-secondary{height:32px;padding:0 13px;font-size:13px;}
+    .btn-export{height:34px;padding:0 15px;font-size:13px;}
+    body.touch .zbtn,body.touch .zval{display:none;}
+    body.touch.focusing .hud-left,body.touch.focusing .hud-hint{display:none;}
+    .hud-hint{font-size:12px;white-space:normal;text-align:center;max-width:62vw;}
+    /* 聚焦态工具坞 → 底部工具条（拇指区，图标加大） */
+    .tool-dock.mobile{
+      left:0!important;top:auto!important;bottom:0;width:100%;
+      flex-direction:row;justify-content:space-around;align-items:center;
+      border-radius:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));
+      gap:4px;transform:none;
+    }
+    .tool-dock.mobile.on{transform:none;}
+    .tool-dock.mobile .dock-grip{display:none;}
+    .tool-dock.mobile .dock-tool{width:62px;height:58px;}
+    .tool-dock.mobile .dock-tool svg{width:24px;height:24px;}
+    /* 封面信息卡 / 汇总表 → 底部抽屉（半屏/全屏拖动） */
+    .wizard.mobile,.summary-panel.mobile{
+      left:0!important;right:0;top:auto!important;bottom:0;width:100%;
+      border-radius:20px 20px 0 0;
+    }
+    .wizard.mobile{height:var(--wh,62vh);overflow:auto;transform:none;}
+    .wizard.mobile.on{transform:none;}
+    .summary-panel.mobile{height:var(--sh,92vh);transform:none;}
+    .summary-panel.mobile.on{transform:none;}
+    .wizard.mobile .drawer-grip,.summary-panel.mobile .drawer-grip{display:block;}
+    /* 顶部页签条横向滑动 */
+    .focus-bar{max-width:calc(100vw - 16px);}
+    .fb-tabs{overflow-x:auto;max-width:calc(100vw - 176px);-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+    .fb-tabs::-webkit-scrollbar{display:none;}
+    .fb-back{padding:0 12px;font-size:12.5px;}
+    .fb-tab{padding:0 13px;font-size:12.5px;flex:none;}
+    .new-view-btn{width:46px;height:46px;font-size:22px;}
+    /* 汇总表移动端排版 */
+    .sm-head{padding:14px 16px;gap:10px;}
+    .sm-head h2{font-size:18px;white-space:nowrap;}
+    .sm-head .sm-meta{font-size:11px;white-space:nowrap;}
+    .sm-foot{padding:10px 16px;}
+    .toast{font-size:13px;}
+  }
+
   /* Toast */
   .toast-wrap{
     position:absolute;left:50%;bottom:76px;transform:translateX(-50%);z-index:50;
@@ -670,11 +732,12 @@
   </div>
 
   <div class="wizard" id="wizard">
+    <div class="drawer-grip"></div>
     <div class="wz-head" id="wz-head">
       <span class="dot"></span>
       <b>COVER INFO · 封面信息</b>
     </div>
-    <div class="wz-sub">填写规格书封面元信息，右侧画板实时预览</div>
+    <div class="wz-sub">填写规格书封面元信息，画板实时预览</div>
     <div class="wz-field">
       <label>项目名 <i>必填</i></label>
       <input id="wz-name" placeholder="如：头戴式无线耳机">
@@ -708,6 +771,7 @@
   </div>
 
   <div class="summary-panel" id="summary-panel">
+    <div class="drawer-grip"></div>
     <div class="sm-head">
       <h2>CMF 规格汇总表</h2>
       <div class="sm-meta" id="sm-meta">共 0 条 · 0 个视图</div>
@@ -809,7 +873,7 @@ function boardEl(b){
   d.className = "board";
   d.dataset.id = b.id;
   d.innerHTML = `
-    <div class="board-tag">P1</div>
+    <div class="board-tag"><span class="tag-label">P1</span><button class="tag-edit" data-act="edit-view">编辑</button></div>
     <div class="board-bar">
       <span class="finis-chip">FINIS</span>
       <span class="board-title">头戴式无线耳机 · CMF V1</span>
@@ -986,10 +1050,11 @@ function renumber(){
     const d = el.world.querySelector(`.board[data-id="${b.id}"]`);
     if(!d) return;
     const tag = d.querySelector(".board-tag");
+    const tagLabel = tag.querySelector(".tag-label");
     const num = d.querySelector(".p-num");
     const label = "P"+(i+1);
-    if(tag.textContent !== label){
-      tag.textContent = label;
+    if(tagLabel.textContent !== label){
+      tagLabel.textContent = label;
       num.textContent = label;
       tag.classList.remove("flash"); num.classList.remove("flash");
       void tag.offsetWidth;
@@ -1000,6 +1065,43 @@ function renumber(){
   el.bookCount.textContent = state.boards.length + (state.cover ? 1 : 0);
   updateCoverInfo();
   renderTabs();
+}
+
+/* 移动端抽屉：半屏 / 全屏拖动吸附 */
+function makeDrawer(panel, minVh, maxVh, varName){
+  const grip = panel.querySelector(".drawer-grip");
+  if(!grip) return;
+  grip.addEventListener("pointerdown", e=>{
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = panel.getBoundingClientRect().height;
+    panel.classList.add("dragging");
+    try{ grip.setPointerCapture(e.pointerId); }catch(err){/* 忽略 */}
+    const move = ev=>{
+      const h = clamp(startH + (startY - ev.clientY),
+        window.innerHeight*minVh, window.innerHeight*maxVh);
+      panel.style.setProperty(varName, h+"px");
+    };
+    const up = ()=>{
+      const h = panel.getBoundingClientRect().height;
+      const snap = h > window.innerHeight*(minVh+maxVh)/2 ? maxVh : minVh;
+      panel.style.setProperty(varName, (window.innerHeight*snap)+"px");
+      panel.classList.remove("dragging");
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+  });
+}
+function applyMobilePanels(){
+  if(!isTouch) return;
+  const w = document.getElementById("wizard");
+  const sp = document.getElementById("summary-panel");
+  w.classList.add("mobile");
+  sp.classList.add("mobile");
+  makeDrawer(w, .34, .92, "--wh");
+  makeDrawer(sp, .45, .94, "--sh");
 }
 
 /* ---------- 封面画板（固定序列首位） ---------- */
@@ -1014,7 +1116,7 @@ function renderCover(){
     cv = document.createElement("div");
     cv.className = "board cover";
     cv.innerHTML = `
-      <div class="board-tag">封面</div>
+      <div class="board-tag"><span class="tag-label">封面</span><button class="tag-edit" data-act="focus-cover">编辑</button></div>
       <div class="board-bar">
         <span class="finis-chip">FINIS</span>
         <span class="board-title">CMF 规格书 · 封面</span>
@@ -1109,6 +1211,10 @@ function placeWizardNearBoard(){
   const wz = document.getElementById("wizard");
   const vw = el.viewport.clientWidth, vh = el.viewport.clientHeight;
   const w = 336;
+  if(isTouch){   // 触屏：底部抽屉，CSS 接管
+    wz.style.left = ""; wz.style.right = ""; wz.style.top = "";
+    return;
+  }
   const node = el.world.querySelector(".board.cover");
   if(node && state.mode === "focus" && state.focusId === "cover"){
     const rightEdge = state.cam.x + ((node._x||0) + BOARD_W)*state.cam.s;
@@ -1283,6 +1389,7 @@ function focusBoard(id){
   if(state.mode !== "focus") state.preFocusCam = {...state.cam};  // 仅全览→聚焦记录返回位
   state.mode = "focus";
   state.focusId = id;
+  document.body.classList.add("focusing");
   el.world.classList.add("focus-mode");
   el.world.querySelectorAll(".board").forEach(x=>x.classList.remove("focused"));
   d.classList.add("focused");
@@ -1304,6 +1411,7 @@ function overview(){
   if(state.mode!=="focus") return;
   state.mode = "overview";
   state.focusId = null;
+  document.body.classList.remove("focusing");
   el.world.classList.remove("focus-mode");
   el.world.querySelectorAll(".board").forEach(x=>x.classList.remove("focused"));
   el.focusBar.classList.remove("on");
@@ -1353,6 +1461,13 @@ const colorLib = document.getElementById("color-lib");
 let dockPlaced = false;
 
 function showDock(){
+  if(isTouch){
+    // 触屏：底部工具条（拇指区），CSS 接管排布
+    dock.classList.add("mobile");
+    dock.style.left = ""; dock.style.top = "";
+    dock.classList.add("on");
+    return;
+  }
   if(!dockPlaced){
     const vw = el.viewport.clientWidth, vh = el.viewport.clientHeight;
     const node = state.focusId==="cover"
@@ -1394,6 +1509,7 @@ function closeLibrary(){
   if(btn) btn.classList.remove("flag");
 }
 function makeDraggable(panel, handle){
+  if(isTouch) return;   // 触屏浮层走底部抽屉 / 固定工具条
   handle.addEventListener("pointerdown", e=>{
     if(e.target.closest("button")) return;
     const vp = el.viewport.getBoundingClientRect();
@@ -1526,12 +1642,88 @@ el.viewport.addEventListener("wheel", e=>{
   zoomAt(px, py, state.cam.s * factor);   // 缩放锚点固定为光标（仅全览态）
 }, {passive:false});
 
+/* ---------- 触屏手势层（pointer events 统一处理，PC 零改动） ---------- */
+const isTouch = window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+if(isTouch) document.body.classList.add("touch");
+const touchPts = new Map();   // pointerId -> {x0,y0,x,y,t0,moved}
+let pinch = null;             // 双指捏合 / 双指轻点候选
+let lpTimer = null, lpBoard = null, lastTouchDownEv = null;
+const ptDist = (a,b)=>Math.hypot(a.x-b.x, a.y-b.y);
+
+function touchDown(e){
+  touchPts.set(e.pointerId, {x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY, t0:Date.now(), moved:false});
+  if(touchPts.size === 2){
+    clearLongPress();
+    if(pan){ pan = null; el.viewport.classList.remove("panning"); }
+    const board = e.target.closest(".board");
+    const [p1,p2] = [...touchPts.values()];
+    pinch = {
+      d0: ptDist(p1,p2), lastD: ptDist(p1,p2),
+      lastMX:(p1.x+p2.x)/2, lastMY:(p1.y+p2.y)/2,
+      t0: Date.now(), moved:false,
+      target: board ? (board.classList.contains("cover") ? "cover" : board.dataset.id)
+            : (e.target.closest(".placeholder") ? "ph" : null),
+    };
+    return;
+  }
+  if(touchPts.size > 2 && pinch) pinch.moved = true;
+}
+function touchMove(e){
+  const p = touchPts.get(e.pointerId);
+  if(!p) return false;
+  p.x = e.clientX; p.y = e.clientY;
+  if(Math.hypot(p.x-p.x0, p.y-p.y0) > 8) p.moved = true;
+  if(pinch && touchPts.size >= 2){
+    const [p1,p2] = [...touchPts.values()];
+    const d = ptDist(p1,p2), mx = (p1.x+p2.x)/2, my = (p1.y+p2.y)/2;
+    if(Math.abs(d - pinch.d0) > 8) pinch.moved = true;
+    if(state.mode === "overview"){
+      // 双指捏合：缩放锚点随双指中点（仅全览态；0.1~4 钳位防迷航）
+      const r = el.viewport.getBoundingClientRect();
+      zoomAt(mx - r.left, my - r.top, state.cam.s * (d / pinch.lastD));
+      state.cam.x += mx - pinch.lastMX;
+      state.cam.y += my - pinch.lastMY;
+      applyCam(false);
+    }
+    pinch.lastD = d; pinch.lastMX = mx; pinch.lastMY = my;
+    return true;
+  }
+  if(p.moved) clearLongPress();   // 单指先移动 → 取消长按拖排（转平移）
+  return false;
+}
+function touchUp(e){
+  touchPts.delete(e.pointerId);
+  if(pinch){
+    if(touchPts.size === 0){
+      // 双指轻点（未捏合、短促）= 进入聚焦
+      if(!pinch.moved && Date.now()-pinch.t0 < 350 && state.mode === "overview"){
+        if(pinch.target === "cover") focusBoard("cover");
+        else if(pinch.target === "ph") addView();
+        else if(pinch.target) focusBoard(pinch.target);
+      }
+      pinch = null;
+    }
+    return true;
+  }
+  clearLongPress();
+  return false;
+}
+function clearLongPress(){
+  if(lpTimer){ clearTimeout(lpTimer); lpTimer = null; }
+  lpBoard = null;
+}
+
 let spaceDown = false;
 let pan = null;
 el.viewport.addEventListener("pointerdown", e=>{
   const bar = e.target.closest(".board-bar");
   const board = e.target.closest(".board");
   const btn = e.target.closest("button");
+  const isTouchPtr = e.pointerType === "touch";
+  if(isTouchPtr){
+    touchDown(e);                 // 登记触点（捏合 / 双指轻点候选）
+    if(pinch) return;
+  }
   if(btn) return;
 
   // 拖拽排序：仅顶栏（全览态）；封面固定首位不参与排序
@@ -1539,8 +1731,24 @@ el.viewport.addEventListener("pointerdown", e=>{
     startBoardDrag(e, board);
     return;
   }
+  // 触屏单指按住画板：长按 0.4s 启动拖排（防与平移冲突）；先移动则转平移
+  if(isTouchPtr && board && state.mode==="overview" && !board.classList.contains("cover") && !e.target.closest(".tag-edit")){
+    lpBoard = board; lastTouchDownEv = e;
+    const p = touchPts.get(e.pointerId);
+    lpTimer = setTimeout(()=>{
+      lpTimer = null;
+      if(pan){ pan = null; el.viewport.classList.remove("panning"); }
+      if(drag) return;
+      startBoardDrag(lastTouchDownEv, lpBoard, p ? {x:p.x, y:p.y} : null);
+    }, 400);
+    pan = {sx:e.clientX, sy:e.clientY, cx:state.cam.x, cy:state.cam.y};
+    el.viewport.classList.add("panning");
+    try{ el.viewport.setPointerCapture(e.pointerId); }catch(err){/* 忽略 */}
+    e.preventDefault();
+    return;
+  }
   // 平移：背景 / 空格 / 中键（浮层 UI 不触发平移）
-  const floatUI = e.target.closest(".tool-dock, .color-lib, .hud, .focus-pill, .toast-wrap, .summary-panel, .wizard, .startup");
+  const floatUI = e.target.closest(".tool-dock, .color-lib, .hud, .focus-bar, .toast-wrap, .summary-panel, .wizard, .startup");
   const isBg = !board && !floatUI && !e.target.closest(".placeholder");
   if(e.button===1 || (e.button===0 && (spaceDown || isBg))){
     pan = {sx:e.clientX, sy:e.clientY, cx:state.cam.x, cy:state.cam.y};
@@ -1591,6 +1799,7 @@ el.viewport.addEventListener("pointerdown", e=>{
   }
 });
 window.addEventListener("pointermove", e=>{
+  if(e.pointerType === "touch" && touchMove(e)) return;
   if(pan){
     state.cam.x = pan.cx + (e.clientX - pan.sx);
     state.cam.y = pan.cy + (e.clientY - pan.sy);
@@ -1600,6 +1809,13 @@ window.addEventListener("pointermove", e=>{
   if(drag) moveBoardDrag(e);
 });
 window.addEventListener("pointerup", e=>{
+  if(e.pointerType === "touch" && touchUp(e)) return;
+  if(pan){ pan = null; el.viewport.classList.remove("panning"); }
+  if(drag) endBoardDrag(e);
+  if(e.pointerType === "touch") clearLongPress();
+});
+window.addEventListener("pointercancel", e=>{
+  if(e.pointerType === "touch"){ touchUp(e); clearLongPress(); }
   if(pan){ pan = null; el.viewport.classList.remove("panning"); }
   if(drag) endBoardDrag(e);
 });
@@ -1617,15 +1833,17 @@ el.world.addEventListener("dblclick", e=>{
 
 /* 拖拽排序实现 */
 let drag = null;
-function startBoardDrag(e, board){
+function startBoardDrag(e, board, pos){
   const id = board.dataset.id;
   const b = state.boards.find(x=>x.id===id);
   const r = el.viewport.getBoundingClientRect();
-  const worldX = (e.clientX - r.left - state.cam.x)/state.cam.s;
+  const cx = pos ? pos.x : e.clientX;
+  const cy = pos ? pos.y : e.clientY;
+  const worldX = (cx - r.left - state.cam.x)/state.cam.s;
   drag = {
     id, board, b,
-    startX: e.clientX,
-    startY: e.clientY,
+    startX: cx,
+    startY: cy,
     grabDx: worldX - b._x,
     moved: false,
     from: state.boards.indexOf(b),
@@ -1691,6 +1909,8 @@ el.world.addEventListener("click", e=>{
   if(btn && board){
     const act = btn.dataset.act;
     if(act==="edit-cover"){ startWizard("edit"); return; }
+    if(act==="focus-cover"){ focusBoard("cover"); return; }
+    if(act==="edit-view"){ focusBoard(board.dataset.id); return; }
     const id = board.dataset.id;
     if(act==="del") delView(id);
     else if(act==="clear") clearView(id);
@@ -1752,7 +1972,8 @@ document.getElementById("zoom-fit").addEventListener("click", ()=>{ overview(); 
 /* 汇总表入口 */
 document.getElementById("btn-summary").addEventListener("click", ()=>openSummary());
 document.getElementById("sm-close").addEventListener("click", closeSummary);
-document.getElementById("sm-body").addEventListener("dblclick", e=>{
+/* 汇总表行跳转：键鼠双击 / 触屏轻点 */
+document.getElementById("sm-body").addEventListener(isTouch ? "click" : "dblclick", e=>{
   const tr = e.target.closest("tr[data-board]");
   if(tr) jumpTo(tr.dataset.board, Number(tr.dataset.no));
 });
@@ -1826,6 +2047,15 @@ function boot(){
   makeDraggable(dock, document.getElementById("dock-grip"));
   makeDraggable(colorLib, document.getElementById("cl-head"));
   makeDraggable(document.getElementById("wizard"), document.getElementById("wz-head"));
+  applyMobilePanels();
+  // 提示文案双版：键鼠 / 触屏说法自动切换
+  const hintEl = document.querySelector(".hud-hint");
+  hintEl.innerHTML = isTouch
+    ? "<b>双指轻点</b> 进入聚焦 · <b>双指捏合</b> 缩放（全览态） · <b>单指拖动</b> 平移 · <b>长按画板</b> 重排 · <b>点按图面</b> 打点/取色"
+    : "<b>双击画板</b> 进入聚焦 · <b>页签</b> 切页 · <b>＋</b> 新建视图 · <b>Esc / 返回全览</b> 退出 · <b>滚轮</b> 缩放（仅全览态） · <b>空格/中键</b> 平移";
+  document.querySelector(".sm-foot").textContent = isTouch
+    ? "轻点行跳转对应标注（聚焦态）· 点右上 × 关闭"
+    : "双击行跳转对应标注（聚焦态）· ESC 关闭";
   // 初始 = 启动屏（打开 / 新建）
   showStartup();
 }
