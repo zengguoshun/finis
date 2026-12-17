@@ -37,19 +37,6 @@
   .brand{display:flex;align-items:baseline;gap:10px;}
   .brand b{font-size:17px;letter-spacing:.02em;}
   .brand span{font-family:var(--font-mono);font-size:12px;color:var(--muted);letter-spacing:.12em;}
-  .tsep{width:1px;height:22px;background:var(--line);}
-  .pills{display:flex;gap:8px;}
-  .pill{
-    height:34px;padding:0 16px;border-radius:999px;border:1px solid var(--line);
-    background:#fff;font-size:13.5px;font-family:var(--font-sans);color:var(--ink);
-    cursor:pointer;transition:background .18s,border-color .18s,color .18s,transform .12s;
-    white-space:nowrap;
-  }
-  .pill:hover{border-color:#C9C4B4;transform:translateY(-1px);}
-  .pill.active{background:var(--accent);border-color:#B4DE43;font-weight:600;}
-  .pill:disabled{opacity:.42;cursor:default;transform:none;}
-  .pill .k{font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-left:6px;}
-  .pill.active .k{color:#4A5A1C;}
   .spacer{flex:1;}
   .book-chip{
     font-family:var(--font-mono);font-size:12px;letter-spacing:.1em;color:var(--muted);
@@ -308,6 +295,76 @@
     background:var(--accent);border-radius:6px;padding:4px 9px;font-weight:700;
   }
 
+  /* 聚焦态浮动工具坞（左侧，深色浮层） */
+  .tool-dock{
+    position:absolute;left:24px;top:120px;z-index:38;
+    width:76px;background:#14150F;border-radius:18px;padding:12px 10px;
+    display:flex;flex-direction:column;align-items:center;gap:9px;
+    box-shadow:0 26px 64px rgba(16,16,10,.42);
+    opacity:0;transform:scale(.94);pointer-events:none;
+    transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1);
+  }
+  .tool-dock.on{opacity:1;transform:scale(1);pointer-events:auto;}
+  .tool-dock.dragging{transition:none;}
+  .dock-grip{
+    width:100%;height:16px;display:flex;align-items:center;justify-content:center;gap:4px;
+    cursor:grab;opacity:.5;
+  }
+  .dock-grip:active{cursor:grabbing;}
+  .dock-grip span{width:5px;height:5px;border-radius:50%;background:#B4B1A2;}
+  .dock-tool{
+    width:54px;height:56px;border-radius:13px;border:none;background:transparent;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    cursor:pointer;color:#E8E6DA;transition:background .16s,color .16s,transform .12s;
+    font-family:var(--font-sans);
+  }
+  .dock-tool:hover{background:#26281D;transform:translateY(-1px);}
+  .dock-tool.active{background:var(--accent);color:#14180B;}
+  .dock-tool.active .dk{color:#3E5210;}
+  .dock-tool svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .dock-tool .dk{font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;color:#9B988A;}
+  .dock-tool.flag{box-shadow:inset 0 0 0 1.6px var(--accent);}
+
+  /* 颜色库浮层（深色，可拖） */
+  .color-lib{
+    position:absolute;right:26px;top:88px;width:318px;z-index:38;
+    background:#14150F;border-radius:16px;padding:16px 16px 14px;
+    box-shadow:0 30px 70px rgba(16,16,10,.42);color:#E8E6DA;
+    opacity:0;transform:translateY(-10px);pointer-events:none;
+    transition:opacity .28s ease,transform .32s cubic-bezier(.22,1,.36,1);
+  }
+  .color-lib.on{opacity:1;transform:none;pointer-events:auto;}
+  .color-lib.dragging{transition:none;}
+  .cl-head{display:flex;align-items:center;gap:9px;cursor:grab;margin-bottom:6px;}
+  .cl-head:active{cursor:grabbing;}
+  .cl-head .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;}
+  .cl-head b{font-family:var(--font-mono);font-size:12px;letter-spacing:.16em;}
+  .cl-close{
+    margin-left:auto;background:transparent;border:none;color:#9B988A;font-size:16px;
+    cursor:pointer;line-height:1;padding:2px 6px;
+  }
+  .cl-close:hover{color:#fff;}
+  .cl-sec{font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;color:#9B988A;margin:12px 0 8px;}
+  .cl-search{
+    width:100%;height:38px;border-radius:10px;border:1px solid #2E3025;background:#1C1D15;
+    color:#B4B1A2;font-size:14px;padding:0 12px;font-family:var(--font-sans);outline:none;
+  }
+  .cl-row{
+    display:flex;align-items:center;gap:10px;background:#1C1D15;border:1px solid #2A2C21;
+    border-radius:10px;padding:9px 11px;margin-bottom:7px;cursor:pointer;transition:border-color .16s;
+  }
+  .cl-row:hover{border-color:var(--accent);}
+  .cl-row .sw{width:22px;height:22px;border-radius:6px;border:1px solid rgba(255,255,255,.2);flex:none;}
+  .cl-row .nm{font-size:14px;}
+  .cl-row .hx{margin-left:auto;font-family:var(--font-mono);font-size:12px;color:#B4B1A2;letter-spacing:.04em;}
+  .cl-foot{font-family:var(--font-mono);font-size:12px;color:#9B988A;letter-spacing:.1em;margin-top:10px;}
+
+  /* 选中卡片 */
+  .card.selected{
+    border-color:#9CC13C;
+    box-shadow:0 0 0 2px rgba(198,242,78,.75),0 12px 28px rgba(30,28,22,.12);
+  }
+
   /* Toast */
   .toast-wrap{
     position:absolute;left:50%;bottom:76px;transform:translateX(-50%);z-index:50;
@@ -336,11 +393,6 @@
 
 <header class="toolbar">
   <div class="brand"><b>Finis</b><span>BOARD SPEC · 原型</span></div>
-  <div class="tsep"></div>
-  <div class="pills">
-    <button class="pill active" id="tool-select">选择<span class="k">V</span></button>
-    <button class="pill" id="tool-point">打点<span class="k">A</span></button>
-  </div>
   <div class="spacer"></div>
   <div class="book-chip">整册 · <b id="book-count">3</b> 页</div>
   <button class="btn-export" id="btn-export">导出</button>
@@ -354,6 +406,42 @@
     <span>›</span>
     <span class="fpt" id="focus-title">P1 · 主视图</span>
     <span class="esc">ESC 返回全览</span>
+  </div>
+
+  <div class="tool-dock" id="tool-dock">
+    <div class="dock-grip" id="dock-grip"><span></span><span></span><span></span></div>
+    <button class="dock-tool active" data-tool="select" title="选择（V）">
+      <svg viewBox="0 0 20 20"><path d="M5 3.2l9.6 6.3-4.4 1-1.7 4.5z"/></svg>
+      <span class="dk">V</span>
+    </button>
+    <button class="dock-tool" data-tool="point" title="打点（A）">
+      <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.2"/><circle cx="10" cy="10" r="1.7" fill="currentColor" stroke="none"/></svg>
+      <span class="dk">A</span>
+    </button>
+    <button class="dock-tool" data-tool="dropper" title="吸管（E）">
+      <svg viewBox="0 0 20 20"><path d="M12.6 2.9a1.7 1.7 0 0 1 2.4 0l2.1 2.1a1.7 1.7 0 0 1 0 2.4l-1.9 1.9-4.5-4.5z"/><path d="M11.6 6.4L4.6 13.4v2.9h2.9l7-7"/></svg>
+      <span class="dk">E</span>
+    </button>
+    <button class="dock-tool" data-tool="library" title="数据库 · 颜色库浮层">
+      <svg viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>
+      <span class="dk">库</span>
+    </button>
+  </div>
+
+  <div class="color-lib" id="color-lib">
+    <div class="cl-head" id="cl-head">
+      <span class="dot"></span>
+      <b>COLOR LIBRARY · 色库</b>
+      <button class="cl-close" id="cl-close" title="收起">×</button>
+    </div>
+    <div class="cl-sec">SEARCH · 色卡检索</div>
+    <input class="cl-search" placeholder="色名 / 色号 / HEX 检索" readonly>
+    <div class="cl-sec">CLOSEST MATCH · 最近建议色</div>
+    <div class="cl-row" data-name="暖米白" data-hex="#EFECE6"><span class="sw" style="background:#EFECE6"></span><span class="nm">暖米白</span><span class="hx">#EFECE6</span></div>
+    <div class="cl-row" data-name="星灰色" data-hex="#B9BDC4"><span class="sw" style="background:#B9BDC4"></span><span class="nm">星灰色</span><span class="hx">#B9BDC4</span></div>
+    <div class="cl-row" data-name="绯红" data-hex="#B8141E"><span class="sw" style="background:#B8141E"></span><span class="nm">绯红</span><span class="hx">#B8141E</span></div>
+    <div class="cl-row" data-name="石墨黑" data-hex="#2B2F36"><span class="sw" style="background:#2B2F36"></span><span class="nm">石墨黑</span><span class="hx">#2B2F36</span></div>
+    <div class="cl-foot">内置 254 色 · 用户 0 色</div>
   </div>
 
   <div class="hud">
@@ -426,6 +514,7 @@ const state = {
   preFocusCam: null,
   tool: "select",
   zoomAnchor: "cursor",
+  sel: null,
 };
 let idSeed = 100;
 const el = {
@@ -501,8 +590,9 @@ function renderBoard(b){
 
   let cards = "";
   for(const it of b.items){
+    const selCls = (state.sel && state.sel.boardId===b.id && state.sel.no===it.no) ? " selected" : "";
     cards += `
-      <div class="card" data-no="${it.no}">
+      <div class="card${selCls}" data-no="${it.no}">
         <div class="card-head">
           <span class="card-name">${code(it.no)} · ${it.name}</span>
           <span class="card-dot" style="background:${it.c.hex}"></span>
@@ -688,6 +778,7 @@ function focusBoard(id){
   el.focusTitle.textContent = "P"+(state.boards.indexOf(b)+1)+" · "+b.view;
   el.focusPill.classList.add("on");
   setTool("point");
+  showDock();
 }
 function overview(){
   if(state.mode!=="focus") return;
@@ -696,6 +787,7 @@ function overview(){
   el.world.classList.remove("focus-mode");
   el.world.querySelectorAll(".board").forEach(x=>x.classList.remove("focused"));
   el.focusPill.classList.remove("on");
+  hideDock();
   setTool("select");
   if(state.preFocusCam){ state.cam = {...state.preFocusCam}; applyCam(true); }
   else fit();
@@ -703,10 +795,79 @@ function overview(){
 
 /* ---------- 工具切换 ---------- */
 function setTool(t){
+  if(t === "library"){ toggleLibrary(); return; }
   state.tool = t;
-  document.getElementById("tool-select").classList.toggle("active", t==="select");
-  document.getElementById("tool-point").classList.toggle("active", t==="point");
-  el.viewport.classList.toggle("pointing", t==="point" && state.mode==="focus");
+  document.querySelectorAll(".dock-tool").forEach(b=>{
+    if(b.dataset.tool !== "library") b.classList.toggle("active", b.dataset.tool === t);
+  });
+  el.viewport.classList.toggle("pointing", (t==="point"||t==="dropper") && state.mode==="focus");
+}
+
+/* ---------- 浮动工具坞 / 颜色库浮层 ---------- */
+const dock = document.getElementById("tool-dock");
+const colorLib = document.getElementById("color-lib");
+let dockPlaced = false;
+
+function showDock(){
+  if(!dockPlaced){
+    const b = state.boards.find(x=>x.id===state.focusId);
+    const vw = el.viewport.clientWidth, vh = el.viewport.clientHeight;
+    if(b){
+      const boardLeft = state.cam.x + b._x*state.cam.s;
+      dock.style.left = clamp(boardLeft - 76 - 24, 14, vw - 100) + "px";
+      dock.style.top = clamp(vh/2 - 150, 70, vh - 330) + "px";
+    }
+    dockPlaced = true;
+  }
+  dock.classList.add("on");
+}
+function hideDock(){
+  dock.classList.remove("on");
+  dockPlaced = false;
+  closeLibrary();
+}
+function toggleLibrary(){
+  const open = !colorLib.classList.contains("on");
+  colorLib.classList.toggle("on", open);
+  const btn = dock.querySelector('[data-tool="library"]');
+  if(btn) btn.classList.toggle("flag", open);
+  if(open){
+    const vw = el.viewport.clientWidth, vh = el.viewport.clientHeight;
+    if(!colorLib.style.left){
+      colorLib.style.left = clamp(vw - 318 - 26, 14, vw - 340) + "px";
+      colorLib.style.top = "88px";
+      colorLib.style.right = "auto";
+    }
+  }
+}
+function closeLibrary(){
+  colorLib.classList.remove("on");
+  const btn = dock.querySelector('[data-tool="library"]');
+  if(btn) btn.classList.remove("flag");
+}
+function makeDraggable(panel, handle){
+  handle.addEventListener("pointerdown", e=>{
+    if(e.target.closest("button")) return;
+    const vp = el.viewport.getBoundingClientRect();
+    const px = e.clientX, py = e.clientY;
+    const ox = panel.offsetLeft, oy = panel.offsetTop;
+    panel.classList.add("dragging");
+    try{ handle.setPointerCapture(e.pointerId); }catch(err){/* 忽略 */}
+    const move = ev=>{
+      const nx = clamp(ox + (ev.clientX - px), 8, vp.width - panel.offsetWidth - 8);
+      const ny = clamp(oy + (ev.clientY - py), 8, vp.height - panel.offsetHeight - 8);
+      panel.style.left = nx + "px";
+      panel.style.top = ny + "px";
+      panel.style.right = "auto";
+    };
+    const up = ()=>{
+      panel.classList.remove("dragging");
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+  });
 }
 
 /* ---------- 视图管理 ---------- */
@@ -830,8 +991,9 @@ el.viewport.addEventListener("pointerdown", e=>{
     startBoardDrag(e, board);
     return;
   }
-  // 平移：背景 / 空格 / 中键
-  const isBg = !board && !e.target.closest(".placeholder");
+  // 平移：背景 / 空格 / 中键（浮层 UI 不触发平移）
+  const floatUI = e.target.closest(".tool-dock, .color-lib, .hud, .focus-pill, .toast-wrap");
+  const isBg = !board && !floatUI && !e.target.closest(".placeholder");
   if(e.button===1 || (e.button===0 && (spaceDown || isBg))){
     pan = {sx:e.clientX, sy:e.clientY, cx:state.cam.x, cy:state.cam.y};
     el.viewport.classList.add("panning");
@@ -851,6 +1013,27 @@ el.viewport.addEventListener("pointerdown", e=>{
       addPoint(id, fx, fy);
     }else if(b && !b.img){
       toast("先点击「导入图片」再打点", false);
+    }
+    return;
+  }
+  // 吸管取色（写入选中卡片 C 行）
+  if(state.tool==="dropper" && state.mode==="focus" && board && e.button===0){
+    const id = board.dataset.id;
+    const b = state.boards.find(x=>x.id===id);
+    const wrap = board.querySelector(".img-wrap img");
+    if(b && wrap && e.target.closest(".img-wrap")){
+      const r = wrap.getBoundingClientRect();
+      const fx = clamp((e.clientX - r.left)/r.width, 0, 1);
+      const fy = clamp((e.clientY - r.top)/r.height, 0, 1);
+      const hex = sampleColor(b.img, fx, fy);
+      const sel = state.sel && state.sel.boardId === id ? b.items.find(i=>i.no===state.sel.no) : null;
+      if(sel){
+        sel.c = {n:"取样色", hex};
+        renderBoard(b);
+        toast(`已取样 ${hex} · 写入 ${code(sel.no)} 卡 C 行`);
+      }else{
+        toast(`取样 ${hex} · sRGB（选择工具点选卡片后可写入 C 行）`);
+      }
     }
     return;
   }
@@ -950,22 +1133,55 @@ function endBoardDrag(e){
 el.world.addEventListener("click", e=>{
   const ph = e.target.closest(".placeholder");
   if(ph){ addView(); return; }
-  const btn = e.target.closest("button");
-  if(!btn) return;
   const board = e.target.closest(".board");
-  if(!board) return;
-  const id = board.dataset.id;
-  const act = btn.dataset.act;
-  if(act==="del") delView(id);
-  else if(act==="clear") clearView(id);
-  else if(act==="import") importImage(id);
+  const btn = e.target.closest("button");
+  if(btn && board){
+    const id = board.dataset.id;
+    const act = btn.dataset.act;
+    if(act==="del") delView(id);
+    else if(act==="clear") clearView(id);
+    else if(act==="import") importImage(id);
+    return;
+  }
+  // 聚焦态：点卡片选中（任何工具下）；选择工具下点空白清选
+  if(state.mode==="focus" && board){
+    const card = e.target.closest(".card");
+    if(card){
+      state.sel = {boardId: board.dataset.id, no: Number(card.dataset.no)};
+      const b = state.boards.find(x=>x.id===board.dataset.id);
+      if(b) renderBoard(b);
+      return;
+    }
+    if(state.tool==="select"){
+      state.sel = null;
+      const b = state.boards.find(x=>x.id===board.dataset.id);
+      if(b) renderBoard(b);
+    }
+  }
 });
 
-/* ---------- 工具栏 / HUD ---------- */
-document.getElementById("tool-select").addEventListener("click", ()=>setTool("select"));
-document.getElementById("tool-point").addEventListener("click", ()=>{
-  setTool("point");
-  if(state.mode==="overview") toast("进入聚焦态（双击画板）后点击图面即可打点", false);
+/* ---------- 工具坞 / 颜色库浮层 ---------- */
+dock.addEventListener("click", e=>{
+  const b = e.target.closest(".dock-tool");
+  if(!b) return;
+  if(b.dataset.tool === "library"){ toggleLibrary(); return; }
+  setTool(b.dataset.tool);
+});
+document.getElementById("cl-close").addEventListener("click", closeLibrary);
+colorLib.addEventListener("click", e=>{
+  const row = e.target.closest(".cl-row");
+  if(!row) return;
+  const hex = row.dataset.hex, name = row.dataset.name;
+  const sel = state.sel;
+  const b = sel ? state.boards.find(x=>x.id===sel.boardId) : null;
+  const item = b ? b.items.find(i=>i.no===sel.no) : null;
+  if(item){
+    item.c = {n:name, hex};
+    renderBoard(b);
+    toast(`已填 ${name} ${hex} · 写入 ${code(item.no)} 卡 C 行`);
+  }else{
+    toast(`色卡 ${name} ${hex}（先用选择工具点选卡片可写入 C 行）`, false);
+  }
 });
 document.getElementById("btn-export").addEventListener("click", ()=>{
   toast(`整册 ${state.boards.length} 页已就绪`);
@@ -989,10 +1205,12 @@ document.getElementById("anchor-seg").addEventListener("click", e=>{
 
 /* ---------- 键盘 ---------- */
 window.addEventListener("keydown", e=>{
+  if(e.target && (e.target.tagName==="INPUT" || e.target.tagName==="TEXTAREA")) return;
   if(e.code==="Space"){ spaceDown = true; el.viewport.classList.add("space-ready"); e.preventDefault(); }
   if(e.key==="Escape"){ overview(); }
   if(e.key==="v"||e.key==="V") setTool("select");
   if(e.key==="a"||e.key==="A") setTool("point");
+  if(e.key==="e"||e.key==="E") setTool("dropper");
   if(e.key==="f"||e.key==="F"||e.key==="0"){ overview(); fit(); }
   if(e.key==="+"||e.key==="="){
     const r = el.viewport.getBoundingClientRect();
@@ -1028,6 +1246,8 @@ function boot(){
   layout(false);
   renumber();
   fit();
+  makeDraggable(dock, document.getElementById("dock-grip"));
+  makeDraggable(colorLib, document.getElementById("cl-head"));
   setTimeout(()=>{
     state.boards.forEach(b=>geometry(b));
     fit();
@@ -1040,6 +1260,7 @@ window.addEventListener("resize", ()=>applyCam(false));
 window.ZWORK43 = {
   state, fit, focusBoard, overview,
   addView, delView, clearView, importImage, addPoint,
+  setTool, toggleLibrary, showDock, hideDock,
   exportBook(){ toast(`整册 ${state.boards.length} 页已就绪`); },
   setAnchor(mode){ state.zoomAnchor = mode; },
   zoom(f){ const r = el.viewport.getBoundingClientRect(); zoomAt(r.width/2, r.height/2, f); },
