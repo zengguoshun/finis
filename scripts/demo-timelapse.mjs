@@ -99,17 +99,17 @@ async function main() {
     await page.click('.toolbar >> text=打点');
     await snapSleep(500);
     await clickAt(950, 150);
-    await page.fill('.anno-card .row:has-text("M:") input.field', '铝合金 ADC12');
+    await page.fill('.anno-card .row:has-text("M") input.field', '铝合金 ADC12');
     await snapSleep(450);
-    await page.fill('.anno-card .row:has-text("F:") input.field', '阳极氧化 二次着色');
+    await page.fill('.anno-card .row:has-text("F") input.field', '阳极氧化 二次着色');
     await snapSleep(450);
-    await page.fill('.anno-card .row:has-text("N:") input.field', '色差 ΔE≤1.0');
+    await page.fill('.anno-card .row:has-text("N") input.field', '色差 ΔE≤1.0');
     await snapSleep(700);
     await page.click('.anno-card >> text=完成');
     await snapSleep(900);
 
     await clickAt(650, 150);
-    await page.fill('.anno-card .row:has-text("M:") input.field', 'PC 透明件');
+    await page.fill('.anno-card .row:has-text("M") input.field', 'PC 透明件');
     await snapSleep(700);
     await page.click('.anno-card >> text=完成');
     await snapSleep(900);

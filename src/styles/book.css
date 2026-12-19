@@ -1,8 +1,12 @@
-/* 规格书多页贯通（Phase 4 C · ZWORK-24）：预览弹窗与页面链条 */
+/* 规格书多页贯通（Phase 4 C · ZWORK-24）：预览弹窗与页面链条；
+   ZWORK-42：近全屏两栏（92vw×92vh，预览区占主体、设置区收窄成右侧栏）。 */
 
 .modal.book-modal {
-  width: 760px;
-  max-height: calc(100vh - 80px);
+  width: min(1600px, 92vw);
+  height: min(940px, 92vh);
+  /* 小屏兜底：不小于最小可用尺寸，超小屏由 .modal-mask 滚动兜住 */
+  min-width: 720px;
+  min-height: 560px;
   display: flex;
   flex-direction: column;
 }
@@ -11,10 +15,37 @@
   overflow: auto;
 }
 
-/* 元信息栅格（封面 / 尾页模板字段） */
+/* 两栏：左预览区（主体）＋ 右设置侧栏（元信息 / hint 统计行） */
+.modal.book-modal .book-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  /* .modal .mb 缺省 flex-direction: column——两栏须显式改行 */
+  flex-direction: row;
+  align-items: stretch;
+  gap: var(--space-4);
+  overflow: hidden;
+}
+.book-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.book-side {
+  width: 300px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-y: auto;
+}
+
+/* 元信息（封面 / 尾页模板字段）：右侧栏内纵向单列 */
 .book-meta {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: 1fr;
   gap: var(--space-2);
 }
 .book-meta label {
@@ -40,7 +71,7 @@
   box-shadow: var(--ring);
 }
 
-/* 页面链条（封面 → 多视图标注页 → CMF 汇总表页 → 签核尾页） */
+/* 页面链条（封面 → 多视图标注页 → CMF 汇总表页 → 签核尾页）：预览区顶部横置 */
 .book-chain {
   display: flex;
   flex-wrap: wrap;
@@ -63,13 +94,14 @@
   margin: 0 var(--space-2);
 }
 
-/* 同画布纵向滚动浏览（页面框 A4 横版） */
+/* 同画布纵向滚动浏览（页面框 A4 横版）：撑满预览区 */
 .book-preview {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-4);
-  max-height: 360px;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   padding: var(--space-3);
   background: var(--bg);
@@ -84,7 +116,8 @@
   align-items: center;
 }
 .book-page img {
-  width: 620px;
+  /* A4 横版比例自适应放大（近全屏预览） */
+  width: min(100%, 1100px);
   max-width: 100%;
   display: block;
   border: 1px solid var(--line);

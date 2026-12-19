@@ -1,0 +1,163 @@
+/* 工具栏浮层壳（ZWORK-42）——右停靠面板下线后的浮层面板外壳；
+   深色面板口径整体承自 rightDock.css（ZWORK-31 · 对齐毛桃 MULTI RATIO 基准右栏），
+   类前缀 .rdock → .fpanel，页签样式随页签退役删除。变量自包含（--fp-*），
+   与 colorLibrary.css 同约定。强调色仍是荧光绿 #C6F24E。 */
+
+.fpanel {
+  --fp-lime: #c6f24e;
+  --fp-ink: #f2f1ec;
+  --fp-ink2: #a6a6a0;
+  --fp-ink3: #8c8c84;
+  --fp-bg: #171717;
+  --fp-line: #2e2e2e;
+  --fp-line-hover: #4a4a4a;
+  /* 浮层壳（fixed，缺省贴右上；拖动由壳头指针手势） */
+  position: fixed;
+  width: 320px;
+  max-height: calc(100vh - 80px);
+  display: flex;
+  flex-direction: column;
+  background: var(--fp-bg);
+  border: 1px solid var(--fp-line);
+  border-radius: var(--r-card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  font-family: 'MiSans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: var(--fp-ink);
+  /* 台阶：stage ＜ 浮层（30）＜ .modal-mask（100） */
+  z-index: 30;
+}
+
+/* 壳头：拖动把手（grab / 拖动中 grabbing）＋ 标题 ＋ 收起 × */
+.fpanel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--fp-line);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.fpanel-head.grabbing {
+  cursor: grabbing;
+}
+
+.fpanel-title {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--fp-ink);
+}
+
+.fpanel-close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--fp-ink2);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.fpanel-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fp-ink);
+}
+
+.fpanel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 嵌入浮层内的颜色库面板：去掉自身停靠外壳（外壳由 fpanel 承担） */
+.fpanel-body .cl-panel.embedded {
+  flex: 1;
+  width: auto;
+  margin: 0;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* ===== 深色主题（ZWORK-31 口径原值迁移）=====
+   只作用于浮层内颜色库：--cl-* 在浮层内重定义，面板自带浅色值仍是默认（浮层外行为不变）。 */
+
+.fpanel-body .cl-panel.embedded {
+  --cl-bg: #171717;
+  --cl-card: #202020;
+  --cl-line: #2e2e2e;
+  --cl-ink: #f2f1ec;
+  --cl-ink2: #a6a6a0;
+  --cl-ink3: #8c8c84;
+}
+
+/* 检索框 focus 绿描边；行 hover 边框层次反馈（深色面板用边框层次代替阴影）；active 保持绿底深字 */
+.fpanel .cl-search:focus {
+  border-color: var(--fp-lime);
+}
+
+.fpanel .cl-row:hover {
+  border-color: var(--fp-line-hover);
+}
+
+.fpanel .cl-row:active,
+.fpanel .cl-row:active .cl-name,
+.fpanel .cl-row:active .cl-hex,
+.fpanel .cl-row:active .cl-de,
+.fpanel .cl-row:active .cl-de76 {
+  color: #1b2a16;
+}
+
+/* 色卡 swatch 保真：只改描边，背景色（内联 hex）不动 */
+.fpanel .cl-swatch {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* 荧光绿底上的深字（badge 不随 --cl-ink 变浅） */
+.fpanel .cl-badge {
+  color: #1b2a16;
+}
+
+/* 导入按钮：荧光绿底＋深字（主按钮口径） */
+.fpanel .cl-import {
+  background: var(--fp-lime);
+  border-color: var(--fp-lime);
+  color: #1b2a16;
+}
+
+.fpanel .cl-import:hover {
+  background: #d4fa63;
+  border-color: #d4fa63;
+}
+
+.fpanel .cl-import:active {
+  background: var(--fp-lime);
+  border-color: var(--fp-lime);
+  color: #1b2a16;
+}
+
+/* 滚动条深色（防浅色滚动条扎眼） */
+.fpanel-body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.fpanel-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.fpanel-body::-webkit-scrollbar-thumb {
+  background: #333;
+  border-radius: var(--r-tag);
+}

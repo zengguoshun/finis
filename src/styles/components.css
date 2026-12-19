@@ -48,6 +48,14 @@
   text-align: center;
 }
 
+/* 工具栏分组分隔线（ZWORK-42）：1px 发丝线，非按钮、不进任何选择器 */
+.toolbar .tb-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+  flex: none;
+}
+
 /* ===== 画布舞台 ===== */
 .stage {
   position: relative;
@@ -343,10 +351,8 @@ button.locate-chip:hover {
   border-radius: var(--r-card);
   box-shadow: var(--sh-card);
   z-index: 20;
-  font-size: var(--fs-body);
-}
-.anno-card:not(.preview) {
-  /* 卡片展开：200ms 淡入（opacity 单通道，不与缩放 transform 抢；reduced-motion 自动降级） */
+  font-size: 15px;
+  /* 卡片入场 200ms 渐显（ZWORK-36 去收起化：卡片常驻展开，入场动画保留） */
   animation: card-in var(--t-med) var(--ease);
 }
 @keyframes card-in {
@@ -357,37 +363,28 @@ button.locate-chip:hover {
     opacity: 1;
   }
 }
-.anno-card.preview {
-  pointer-events: none;
-  opacity: 0.96;
-  z-index: 15;
-}
 .anno-card-head {
+  /* 标题行（ZWORK-36 参考图版式）：加粗「编号 · 部件名称」＋右上角色点；兼拖拽条 */
   display: flex;
   align-items: center;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--line);
+  gap: var(--space-2);
+  height: 44px;
+  padding: 0 20px;
   cursor: move;
   user-select: none;
 }
-.anno-card-head .num {
-  /* 28px 拖拽条：左 #n（mono 11px） */
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  color: var(--ink-3);
+.anno-card-head .title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.anno-card-head .view-tag {
-  /* 视图属性（Phase 4 B）：所属视图标记小胶囊 */
-  margin-left: var(--space-2);
-  padding: 2px 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-tag);
-  background: var(--accent-weak);
-  color: var(--lime-ink);
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  font-weight: 500;
-  line-height: 1.4;
+.anno-card-head .num {
+  /* 标题编号段「P07 ·」：加粗深墨色（参考图标题式部件名） */
+  font-weight: 700;
+  color: var(--ink-1);
+  white-space: nowrap;
 }
 .anno-card-head .head-right {
   margin-left: auto;
@@ -396,44 +393,29 @@ button.locate-chip:hover {
   gap: var(--space-2);
 }
 .anno-card-head .dot {
-  /* 右上角色点（8 行映射 #2）：⌀12px＝部件颜色 */
+  /* 右上角色点（参考图同款）：取 C 行当前色 */
   border-radius: 50%;
   border: 1px solid rgba(0, 0, 0, 0.08);
   flex: none;
 }
-.anno-card-head .x {
-  border: none;
-  background: none;
-  color: var(--ink-3);
-  font-size: 14px;
-  line-height: 1;
-  padding: 4px;
-  border-radius: var(--r-ctl);
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-.anno-card-head .x:hover {
-  color: var(--ink-1);
-  background: var(--bg);
-}
 .anno-card-body {
-  padding: 12px;
+  /* C/M/F/N 四行：行高/间距对齐画布 cardRenderer（ZWORK-36 参考图留白节奏） */
+  padding: 8px 20px 12px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 .anno-card-body .row {
   display: flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 22px;
 }
 .anno-card-body .pfx {
-  /* 字段前缀 C:/M:/F:/N:（8 行映射 #4–#7）：粗体深绿黑 */
-  width: 24px;
+  /* 字段字母前缀 C/M/F/N：加粗深绿黑，保持家族特征（参考图去冒号） */
+  width: 26px;
   flex: none;
-  font-size: var(--fs-ui);
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--lime-ink);
 }
 .anno-card-body .cseg {
@@ -443,16 +425,6 @@ button.locate-chip:hover {
   align-items: center;
   gap: var(--space-1);
 }
-.anno-card-body .cname {
-  font-size: var(--fs-body);
-  color: var(--ink-1);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.anno-card-body .cname.ph {
-  color: var(--ink-3);
-}
 .anno-card-body .csep {
   font-family: var(--font-mono);
   font-size: var(--fs-meta);
@@ -460,8 +432,8 @@ button.locate-chip:hover {
   white-space: nowrap;
 }
 .anno-card .field {
-  /* 毛桃基准：字段行净面文本感（悬停/聚焦给轻反馈） */
-  height: 28px;
+  /* 毛边输入（纯文本口径）：常态不显输入框描边，聚焦才显框（ZWORK-36 非编辑态由 canvas 承担） */
+  height: 24px;
   border: 1px solid transparent;
   border-radius: var(--r-ctl);
   background: transparent;
@@ -483,16 +455,24 @@ button.locate-chip:hover {
   flex: 1;
   min-width: 0;
 }
+.anno-card .field.title-name {
+  /* 标题部件名输入（点击标题即可改部件名）：字重/字号跟标题一致 */
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  font-weight: 700;
+  padding-left: 0;
+}
 .anno-card .field.hex {
   flex: none;
   width: 86px;
   font-family: var(--font-mono);
-  font-size: var(--fs-body);
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.5px;
 }
 .anno-card .field.hex.bad {
-  /* HEX 手改实时校验：非法中间态红框；blur 回滚＋toast（拍板 D4-A） */
+  /* HEX 手改实时校验：非法显错误态，blur 回滚＋toast 提示（拍板 D4-A） */
   border-color: var(--err);
   box-shadow: var(--ring-err);
 }
@@ -514,6 +494,8 @@ button.locate-chip:hover {
   display: flex;
   align-items: center;
   justify-content: center;
+  /* 小屏兜底（ZWORK-42）：近全屏弹窗小于最小可用尺寸时由遮罩层滚动兜住 */
+  overflow: auto;
 }
 .modal {
   width: 480px;
@@ -637,6 +619,61 @@ button.locate-chip:hover {
 }
 .modal .field {
   font-family: var(--font-mono);
+}
+
+/* ===== 导出 DPI 控件（ZWORK-42 修订①：版式浮层退役，DPI 移入导出弹窗原「倍率」区）=====
+   样式复用原 layoutPanel.css 的 lp-dpi 口径（滑杆］数值输入＋mono 单位），落到浅色弹窗面。 */
+.modal .exp-dpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+.modal .exp-dpi-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.modal .exp-dpi-value {
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--lime-ink);
+  background: var(--lime);
+  border-radius: var(--r-ctl);
+  padding: 2px 8px;
+}
+.modal .exp-range {
+  width: 100%;
+  accent-color: var(--lime);
+}
+.modal .exp-dpi-inputs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.modal .exp-num {
+  width: 72px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  padding: 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  color: var(--ink-1);
+  background: var(--white);
+}
+.modal .exp-num:focus {
+  outline: none;
+  border-color: var(--lime);
+  box-shadow: var(--ring);
+}
+.modal .exp-dpi-unit {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--ink-3);
 }
 
 /* ===== Toast ===== */

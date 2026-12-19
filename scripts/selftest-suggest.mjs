@@ -74,7 +74,11 @@ async function main() {
     // ZWORK-34：打点即入列会按需扩展画布并自动「适应窗口」，导入时算好的静态视图值失效——
     // 坐标改用实时映射（每次点击前重读 __CMF_TEST__ 快照，见 scripts/lib/live-screen.mjs）
     const { toScreen } = makeMapper(page);
-    console.log('[3/7] 产品图导入完成');
+    // ZWORK-42：右停靠面板下线、颜色库浮层化——先点工具栏「颜色库」开浮层，再读 .cl-* 选择器
+    await page.click('.toolbar .btn:has-text("颜色库")');
+    await page.waitForSelector('.fpanel .cl-panel', { timeout: 5000 });
+    assert(await page.isVisible('.fpanel .cl-search'), '颜色库浮层打开（工具栏开关 → 浮层缺省贴右上）');
+    console.log('[3/7] 产品图导入完成（颜色库浮层已开）');
 
     // 3. 打点取色（点击即取色建标）→ 荐色面板必须 1 秒内给出建议色
     const p = await toScreen(800, 500);

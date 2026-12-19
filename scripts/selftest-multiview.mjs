@@ -14,7 +14,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
 import { makeClownImage } from './make-clown-image.mjs';
-import { makeMapper } from './lib/live-screen.mjs';
+import { frameOf, makeMapper } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
@@ -87,7 +87,7 @@ async function main() {
     ]) {
       const pt = await toScreen(ix, iy);
       await page.mouse.click(pt.x, pt.y);
-      await page.keyboard.press('Escape'); // 收起编辑卡（继续打点不被卡片拦）
+      await page.keyboard.press('Escape'); // 退出编辑态（卡体常驻，继续打点不被覆盖层拦）
       await page.waitForTimeout(150); // 扩展＋「适应窗口」落定后再算下一点
     }
     let s = await snap();
@@ -159,9 +159,10 @@ async function main() {
     s = await snap();
     assert(s.viewLabel === 'P1', `点行跳转对应视图（当前 ${s.viewLabel}）`);
     const t1 = s.annotations.find((x) => x.index === 1);
+    const ft = frameOf(s);
     const c1 = {
-      x: s.view.zoom * t1.anchor.x + s.view.pan.x,
-      y: s.view.zoom * t1.anchor.y + s.view.pan.y,
+      x: s.view.zoom * (t1.anchor.x * ft.k + ft.ox) + s.view.pan.x,
+      y: s.view.zoom * (t1.anchor.y * ft.k + ft.oy) + s.view.pan.y,
     };
     const stage = await page.locator('.stage').boundingBox();
     assert(

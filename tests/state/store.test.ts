@@ -33,7 +33,6 @@ const ann = (over: Partial<Annotation> = {}): Annotation => ({
   process: '',
   note: '',
   cardPos: { x: 200, y: 80 },
-  collapsed: true,
   ...over,
 });
 
@@ -146,12 +145,11 @@ describe('视图切换不丢标注（Phase 4 B 验收）', () => {
     expect(s.view).toEqual({ zoom: 2, pan: { x: -10, y: -20 } }); // P2 缩放平移恢复
   });
 
-  it('切换视图清空编辑 / 预览态（不跨视图悬挂）', () => {
+  it('切换视图清空编辑态（ZWORK-36 不跨视图悬挂）', () => {
     let s = withP1(1);
     expect(s.editingId).toBe('a1');
     s = run(s, { type: 'ADD_VIEW', viewId: 'v2', scene: scene() });
     expect(s.editingId).toBeNull();
-    expect(s.previewId).toBeNull();
   });
 
   it('删除标注跨视图生效（汇总表删除非当前视图的行）', () => {
@@ -204,21 +202,48 @@ describe('跨视图定位（Phase 4 B 验收：定位浮层跳转正确）', () 
   });
 });
 
-describe('版式画布设置（Phase 4 D）', () => {
-  it('SET_LAYOUT 改比例/方向/DPI，DPI 钳制 72–600', () => {
+describe('纸面与导出设置（ZWORK-42 修订①：LayoutSettings = { dpi }）', () => {
+  it('SET_LAYOUT 改 DPI，DPI 钳制 72–600', () => {
     let s = initialState;
-    expect(s.layout).toEqual({ preset: 'adaptive', orientation: 'portrait', dpi: 300 });
-    s = run(s, { type: 'SET_LAYOUT', patch: { preset: 'a4', orientation: 'landscape' } });
-    expect(s.layout).toEqual({ preset: 'a4', orientation: 'landscape', dpi: 300 });
+    expect(s.layout).toEqual({ dpi: 300 });
     s = run(s, { type: 'SET_LAYOUT', patch: { dpi: 9999 } });
     expect(s.layout.dpi).toBe(600);
     s = run(s, { type: 'SET_LAYOUT', patch: { dpi: 71 } });
     expect(s.layout.dpi).toBe(72);
+    s = run(s, { type: 'SET_LAYOUT', patch: { dpi: 150 } });
+    expect(s.layout.dpi).toBe(150);
   });
 });
 
-describe('一键全展开/全收起（ZWORK-29 · EXPAND_ALL / COLLAPSE_ALL）', () => {
-  /** 模拟画布 createAt（CanvasStage.tsx）：新卡 collapsed: false 进编辑，CREATE_ANNOTATION 收起上一张编辑卡 */
+describe('浮层开关（ZWORK-42）', () => {
+  it('toggle 开/关，缺省 null', () => {
+    let s = initialState;
+    expect(s.floatPanel).toBeNull();
+    s = run(s, { type: 'TOGGLE_FLOAT_PANEL', panel: 'colorLib' });
+    expect(s.floatPanel).toBe('colorLib');
+    s = run(s, { type: 'TOGGLE_FLOAT_PANEL', panel: 'colorLib' });
+    expect(s.floatPanel).toBeNull();
+    s = run(s, { type: 'TOGGLE_FLOAT_PANEL', panel: 'colorLib' });
+    expect(s.floatPanel).toBe('colorLib');
+  });
+
+  it('CLOSE_FLOAT_PANEL 归 null', () => {
+    const open = run(initialState, { type: 'TOGGLE_FLOAT_PANEL', panel: 'colorLib' });
+    expect(open.floatPanel).toBe('colorLib');
+    expect(run(open, { type: 'CLOSE_FLOAT_PANEL' }).floatPanel).toBeNull();
+  });
+
+  it('同一时刻至多一个浮层（单字段天然互斥；「版式」浮层随修订①退役）', () => {
+    let s = run(initialState, { type: 'TOGGLE_FLOAT_PANEL', panel: 'colorLib' });
+    expect(s.floatPanel).toBe('colorLib');
+    // 未来新增浮层（panel: B）时同字段切换只留后者——开 B 自动收 A 由单字段保证
+    s = run(s, { type: 'TOGGLE_FLOAT_PANEL', panel: 'colorLib' });
+    expect(s.floatPanel).toBeNull();
+  });
+});
+
+describe('卡片常展开（ZWORK-36 去收起化）', () => {
+  /** 模拟画布 createAt（CanvasStage.tsx）：新卡进编辑态；CREATE_ANNOTATION 不再收起上一张 */
   const withCards = (count: number): AppState => {
     let s = run(initialState, {
       type: 'IMPORT_SUCCESS',
@@ -229,82 +254,75 @@ describe('一键全展开/全收起（ZWORK-29 · EXPAND_ALL / COLLAPSE_ALL）',
     for (let i = 1; i <= count; i++) {
       s = run(s, {
         type: 'CREATE_ANNOTATION',
-        annotation: ann({ id: `a${i}`, index: s.nextIndex, collapsed: false }),
+        annotation: ann({ id: `a${i}`, index: s.nextIndex }),
       });
     }
     return s;
   };
 
-  it('EXPAND_ALL：全部展开，editingId 不变（编辑中的卡保持编辑态）', () => {
-    let s = withCards(3);
-    // 天然态：新打点收起上一张 → [收起, 收起, 编辑中]
-    expect(s.scene?.annotations.map((a) => a.collapsed)).toEqual([true, true, false]);
-    expect(s.editingId).toBe('a3');
-
-    s = run(s, { type: 'EXPAND_ALL' });
-    expect(s.scene?.annotations.map((a) => a.collapsed)).toEqual([false, false, false]);
+  it('连打 N 张：全部卡体常驻展开（无 collapsed 字段），最后一张进编辑态', () => {
+    const s = withCards(3);
+    expect(s.scene?.annotations).toHaveLength(3);
+    for (const a of s.scene!.annotations) {
+      expect('collapsed' in a).toBe(false);
+    }
     expect(s.editingId).toBe('a3');
   });
 
-  it('EXPAND_ALL 幂等：无收起卡时原 state 引用返回', () => {
-    let s = withCards(3);
-    s = run(s, { type: 'EXPAND_ALL' });
-    const again = run(s, { type: 'EXPAND_ALL' });
-    expect(again).toBe(s);
-  });
-
-  it('COLLAPSE_ALL：全部收起，清 editingId / selectedId', () => {
-    let s = withCards(3);
-    s = run(s, { type: 'EXPAND_ALL' }, { type: 'SELECT', id: 'a2' });
-    expect(s.scene?.selectedId).toBe('a2');
-
-    s = run(s, { type: 'COLLAPSE_ALL' });
-    expect(s.scene?.annotations.map((a) => a.collapsed)).toEqual([true, true, true]);
-    expect(s.editingId).toBeNull();
-    expect(s.scene?.selectedId).toBeNull();
-  });
-
-  it('全展开后新打点：仅原编辑中卡被收起，其余保持展开（既有交互不动）', () => {
-    let s = withCards(3);
-    s = run(s, { type: 'EXPAND_ALL' });
+  it('CREATE_ANNOTATION 不收起上一张编辑卡：editingId 切到新卡，旧卡卡体保持', () => {
+    let s = withCards(2);
+    expect(s.editingId).toBe('a2');
     s = run(s, {
       type: 'CREATE_ANNOTATION',
-      annotation: ann({ id: 'a4', index: s.nextIndex, collapsed: false }),
+      annotation: ann({ id: 'a3', index: s.nextIndex }),
     });
-    expect(s.scene?.annotations.map((a) => a.collapsed)).toEqual([false, false, true, false]);
-    expect(s.editingId).toBe('a4');
+    expect(s.editingId).toBe('a3');
+    expect(s.scene?.annotations.map((a) => a.id)).toEqual(['a1', 'a2', 'a3']);
+    expect('collapsed' in s.scene!.annotations[1]).toBe(false);
   });
 
-  it('全展开后 START_EDIT→FINISH_EDIT：只收起编辑卡，其余保持展开', () => {
+  it('BULK_CREATE_ANNOTATIONS 同样不收起编辑中的卡片（卡体常驻）', () => {
+    let s = withCards(2);
+    s = run(s, {
+      type: 'BULK_CREATE_ANNOTATIONS',
+      annotations: [ann({ id: 'b5', index: s.nextIndex })],
+    });
+    expect(s.scene?.annotations).toHaveLength(3);
+    for (const a of s.scene!.annotations) {
+      expect('collapsed' in a).toBe(false);
+    }
+  });
+
+  it('FINISH_EDIT 只退出编辑态（Esc / 点空白 / 卡片「完成」同口径），卡体不收起', () => {
+    let s = withCards(2);
+    s = run(s, { type: 'FINISH_EDIT' });
+    expect(s.editingId).toBeNull();
+    for (const a of s.scene!.annotations) {
+      expect('collapsed' in a).toBe(false);
+    }
+  });
+
+  it('编辑再入 = 双击卡体（START_EDIT 只切 editingId / selectedId）', () => {
     let s = withCards(3);
-    s = run(s, { type: 'EXPAND_ALL' });
     s = run(s, { type: 'START_EDIT', id: 'a1' });
     expect(s.editingId).toBe('a1');
-
-    s = run(s, { type: 'FINISH_EDIT' });
-    expect(s.scene?.annotations.map((a) => a.collapsed)).toEqual([true, false, false]);
-    expect(s.editingId).toBeNull();
+    expect(s.scene?.selectedId).toBe('a1');
   });
 
-  it('全收起后 START_EDIT：目标卡展开进编辑', () => {
-    let s = withCards(3);
-    s = run(s, { type: 'COLLAPSE_ALL' });
-    s = run(s, { type: 'START_EDIT', id: 'a2' });
-    expect(s.scene?.annotations.map((a) => a.collapsed)).toEqual([true, false, true]);
-    expect(s.editingId).toBe('a2');
+  it('状态与动作表随收起态清理：无 previewId 字段、标注无 collapsed 字段', () => {
+    const s = withCards(2);
+    expect('previewId' in s).toBe(false);
+    for (const a of s.scene!.annotations) expect('collapsed' in a).toBe(false);
+    // 原 EXPAND_ALL / COLLAPSE_ALL / SET_PREVIEW 已从 Action 联合删除（tsc 编译期保证）
+    expect(Object.keys(initialState)).not.toContain('previewId');
   });
 
-  it('展开态是视图状态：EXPAND_ALL/COLLAPSE_ALL 不入 undo 栈、不改 nextIndex', () => {
-    let s = withCards(3);
+  it('退出编辑态不动 undo 栈与 nextIndex（视图状态退役后无展开态记账）', () => {
+    const s = withCards(3);
     const { history, nextIndex } = s;
-
-    s = run(s, { type: 'EXPAND_ALL' });
-    expect(s.history).toBe(history);
-    expect(s.nextIndex).toBe(nextIndex);
-
-    s = run(s, { type: 'COLLAPSE_ALL' });
-    expect(s.history).toBe(history);
-    expect(s.nextIndex).toBe(nextIndex);
+    const next = run(s, { type: 'FINISH_EDIT' });
+    expect(next.history).toBe(history);
+    expect(next.nextIndex).toBe(nextIndex);
   });
 });
 

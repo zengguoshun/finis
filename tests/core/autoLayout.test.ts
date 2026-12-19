@@ -13,7 +13,6 @@ import {
 import { buildLeader } from '../../src/core/geometry';
 import { placeCard, placeCardInColumn, visibleFootprint } from '../../src/core/layout';
 import {
-  CARD_BADGE_SIZE,
   CARD_EDGE_MARGIN,
   CARD_GAP,
   CARD_H,
@@ -56,7 +55,6 @@ function annOf(it: LayoutItem, cardPos: Pt): Annotation {
     process: '',
     note: '',
     cardPos,
-    collapsed: false,
   };
 }
 
@@ -445,35 +443,27 @@ describe('ZWORK-26 · 拖卡后几何保持（圆徽与引线端点同心、水�
   });
 });
 
-describe('visibleFootprint · P3 顺延避让按当前可见卡体/徽标态占位', () => {
+describe('visibleFootprint（ZWORK-36 去收起化：恒为卡体占位）', () => {
   const a = {
     anchor: { x: 600, y: 400 },
     cardPos: { x: 624, y: 376 },
-    collapsed: false,
   };
 
-  it('展开态按卡体占位，收起态按锚点 ⌀28 徽标占位', () => {
+  it('恒为卡体占位（收起态 ⌀28 徽标占位口径随收起态退役）', () => {
     expect(visibleFootprint(a)).toEqual({ x: 624, y: 376, w: CARD_W, h: CARD_H });
-    expect(visibleFootprint({ ...a, collapsed: true })).toEqual({
-      x: 600 - CARD_BADGE_SIZE / 2,
-      y: 400 - CARD_BADGE_SIZE / 2,
-      w: CARD_BADGE_SIZE,
-      h: CARD_BADGE_SIZE,
+    expect(visibleFootprint({ ...a, anchor: { x: 0, y: 0 } })).toEqual({
+      x: 624,
+      y: 376,
+      w: CARD_W,
+      h: CARD_H,
     });
   });
 
-  it('创建②时①为编辑中（即将收起）→ 按徽标占位，不按展开卡体顺延（TC-07）', () => {
-    const editingId = 'a1';
-    const occupied = [visibleFootprint({ ...a, collapsed: a.collapsed || ('a1' === editingId) })];
+  it('顺延避让按卡体占位（TC-07）：占位卡体挡住期望位时新卡顺延到其正下方', () => {
+    const occupied = [visibleFootprint(a)];
     const r = placeCard({ x: 620, y: 420 }, { w: CARD_W, h: CARD_H }, BOUNDS, occupied);
-    // 徽标仅 28px：②落在期望位置（锚点 + (24, −24)），不向下顺延
-    expect(r).toEqual({ x: 644, y: 396, w: CARD_W, h: CARD_H });
-
-    // 对照：若按①的展开卡体占位（旧口径），②会被顺延到卡体下方
-    const legacy = placeCard({ x: 620, y: 420 }, { w: CARD_W, h: CARD_H }, BOUNDS, [
-      visibleFootprint(a),
-    ]);
-    expect(legacy.y).toBe(376 + CARD_H + CARD_GAP);
+    // 卡体占位（320×140）压住「锚点 + (24, -24)」期望位 → 向下顺延至间距 ≥ CARD_GAP
+    expect(r).toEqual({ x: 644, y: 376 + CARD_H + CARD_GAP, w: CARD_W, h: CARD_H });
   });
 });
 
@@ -654,8 +644,8 @@ describe('ZWORK-34 ④ placeCardInColumn · 打点即入列', () => {
 
   it('同列顺延超出底部 → 溢到对列空位（不扩画布）', () => {
     // 左列被占到中下部：顺延后越底；右列空位放得下 → 溢到右列
-    const bounds = { w: 1600, h: 900 };
-    const occupied = [{ x: LEFT_X, y: 400, w: CARD_W, h: CARD_H }];
+    const bounds = { w: 1600, h: 780 };
+    const occupied = [{ x: LEFT_X, y: 480, w: CARD_W, h: CARD_H }];
     const anchor = { x: 500, y: 630 };
     const yStart = Math.max(CARD_EDGE_MARGIN, anchor.y - CARD_H / 2);
     const { rect, expand } = placeCardInColumn(anchor, img, bounds, occupied, 'dual');

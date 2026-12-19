@@ -1,5 +1,5 @@
 import type { Size, ViewDoc } from '../types/annotation';
-import { layoutSizePt } from './layoutCanvas';
+import { PAGE_PT } from './layoutCanvas';
 import {
   buildSummaryRowsFromViews,
   flattenAnnotations,
@@ -21,8 +21,9 @@ import {
  * - 页码 1..N 连续，标注页 ↔ 源视图按 viewId/label 一一对应（页面间内容与各自源视图一致）。
  */
 
-/** 页面物理尺寸（pt）：A4 横版 297×210mm = 841.89×595.28pt（ref-15 多页贯通口径） */
-export const BOOK_PAGE_PT: Size = layoutSizePt('a4', 'landscape');
+/** 页面物理尺寸（pt）：A4 横版 297×210mm = 841.89×595.28pt（ref-15 多页贯通口径；
+    ZWORK-42 修订①：与画布纸面 / 独立导出同一张纸 PAGE_PT） */
+export const BOOK_PAGE_PT: Size = PAGE_PT;
 
 // ===== 纸面版式（pt，与 render/bookRenderer.ts 一一对应） =====
 /** 页边距 */

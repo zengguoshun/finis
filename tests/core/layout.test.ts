@@ -29,7 +29,7 @@ describe('placeCard（拍板①：偏移 → 边缘翻转 → 夹紧 → 垂直�
 
   it('放不下时夹紧回边界内（含 24px 边距）', () => {
     const bounds = { w: 400, h: 300 };
-    const r = placeCard({ x: 200, y: 150 }, SIZE, bounds, []);
+    const r = placeCard({ x: 200, y: 250 }, SIZE, bounds, []);
     expect(r.x).toBe(M);
     expect(r.y).toBe(Math.max(M, bounds.h - CARD_H - M));
     expect(r.x + r.w).toBeLessThanOrEqual(bounds.w - M);

@@ -84,13 +84,11 @@ async function main() {
       await page.screenshot({ path: join(outDir, '02-anno-card.png'), clip });
     }
 
-    // 右面板：数据库（颜色库）页签 + 版式页签
-    await page.click('.rdock-tab:has-text("数据库")');
+    // 浮层面板（ZWORK-42）：右停靠下线、颜色库浮层化（工具栏开关 → 浮层缺省贴右上）
+    await page.click('.toolbar .btn:has-text("颜色库")');
+    await page.waitForSelector('.fpanel', { timeout: 5000 });
     await page.waitForTimeout(400);
-    await page.locator('.rdock').screenshot({ path: join(outDir, '03-right-dock-db.png') });
-    await page.click('.rdock-tab:has-text("版式")');
-    await page.waitForTimeout(400);
-    await page.locator('.rdock').screenshot({ path: join(outDir, '04-right-dock-layout.png') });
+    await page.locator('.fpanel').screenshot({ path: join(outDir, '03-float-colorlib.png') });
 
     // 导出弹窗
     await page.click('.toolbar button:has-text("导出")');

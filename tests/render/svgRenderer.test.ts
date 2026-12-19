@@ -9,9 +9,8 @@ const ann = (over: Partial<Annotation> = {}): Annotation => ({
   color: { hex: '#6E7F93', r: 110, g: 127, b: 147 },
   material: '铝合金 ADC12',
   process: '喷砂阳极',
-  note: '色差 ΔE≤1.0',
+  note: '色差 ΔE≤3.0',
   cardPos: { x: 140, y: 60 },
-  collapsed: false,
   ...over,
 });
 
@@ -40,7 +39,7 @@ describe('buildSceneSvg 根元素（尺寸＝画布所见，矢量视口）', ()
 });
 
 describe('内容勾选（取消勾选项不出现在成品里）', () => {
-  it('产品图：勾选内嵌 <image>，取消则不出现', () => {
+  it('产品图：勾选内含 <image>，取消则不出现', () => {
     expect(buildSceneSvg(sceneOf([]), ALL, HREF)).toContain('<image href=');
     expect(buildSceneSvg(sceneOf([]), { ...ALL, image: false }, HREF)).not.toContain(
       '<image',
@@ -49,9 +48,10 @@ describe('内容勾选（取消勾选项不出现在成品里）', () => {
     expect(buildSceneSvg(sceneOf([]), ALL, null)).not.toContain('<image');
   });
 
-  it('引线：勾选画折线+端点圆点，取消则不出现', () => {
+  it('引线：勾选画折线+端点圆点，取消则不出现（ZWORK-36 卡高 140）', () => {
     const on = buildSceneSvg(sceneOf([ann()]), ALL, HREF);
-    expect(on).toContain('<path d="M 100 100 L 124 100 L 140 204"');
+    // 自由落位：[锚点(100,100) → 水平引出(124,100) → 圆徽(140,130)]，130 = 卡顶 60 + CARD_H/2
+    expect(on).toContain('<path d="M 100 100 L 124 100 L 140 130"');
     expect(on).toContain('stroke="#1B2A16" stroke-width="1"');
     expect(on).toContain('<circle cx="100" cy="100" r="3"');
     const off = buildSceneSvg(sceneOf([ann()]), { ...ALL, leaders: false }, HREF);
@@ -60,19 +60,19 @@ describe('内容勾选（取消勾选项不出现在成品里）', () => {
   });
 
   it('排版模式引线为斜角口径：SVG path 含斜线段（ZWORK-27 水平段＋斜线）', () => {
-    // layoutMode 存在 → buildAlignedLeader：[锚点(100,100) → 转折(116,204) → 圆徽(140,204)]
-    // 首段 dx=16、dy=104（斜线），次段 dy=0（水平段）；204 = 卡顶 60 + CARD_H/2（ZWORK-34 卡高 288）
+    // layoutMode 存在 → buildAlignedLeader：[锚点(100,100) → 转折(116,162) → 圆徽(140,130)]
+    // 首段 dx=24、dy=56（斜线），次段 dy=0（水平段）
     const svg = buildSceneSvg({ ...sceneOf([ann()]), layoutMode: 'dual' }, ALL, HREF);
-    expect(svg).toContain('<path d="M 100 100 L 116 204 L 140 204"');
+    expect(svg).toContain('<path d="M 100 100 L 116 130 L 140 130"');
   });
 
   it('标注卡：勾选画卡片与字段文本，取消则不出现（锚点仍随标注绘制，与画布一致）', () => {
     const on = buildSceneSvg(sceneOf([ann()]), ALL, HREF);
-    expect(on).toContain('sRGB HEX'); // C 行内容
+    expect(on).toContain('#6E7F93'); // C 行 #HEX 同排
     const off = buildSceneSvg(sceneOf([ann()]), { ...ALL, cards: false }, HREF);
-    expect(off).not.toContain('sRGB HEX');
+    expect(off).not.toContain('未命名色'); // C 行色名段随卡片退役
     expect(off).not.toContain('铝合金 ADC12');
-    expect(off).toContain('<circle cx="100" cy="100" r="6"'); // 锚点（同心圆环）
+    expect(off).toContain('<circle cx="100" cy="100" r="6"'); // 锚点（双环圆点）
     // 编号圆徽随卡片绘制（视觉规范 2.0：编号在卡片边缘，锚点仅环＋实心点）
     expect(off).not.toContain('>1</text>');
   });
@@ -81,37 +81,33 @@ describe('内容勾选（取消勾选项不出现在成品里）', () => {
 describe('SVG 文本可选中/可编辑（<text> 元素）', () => {
   const svg = buildSceneSvg(sceneOf([ann()]), ALL, HREF);
 
-  it('标题、字段、数值均为 <text> 元素', () => {
+  it('标题、字段、数值均为 <text> 元素（ZWORK-36 参考图版式）', () => {
     for (const t of [
-      '#1',
-      'P:',
-      'C:',
-      'M:',
-      'F:',
-      'N:',
-      '点击输入部件名称',
+      'P01 ·',
+      'C',
+      'M',
+      'F',
+      'N',
+      '未命名部件',
       '未命名色',
-      ' · sRGB HEX ',
       '铝合金 ADC12',
       '喷砂阳极',
-      '色差 ΔE≤1.0',
+      '色差 ΔE≤3.0',
       '#6E7F93',
-      '完成',
-      '删除',
     ]) {
       expect(svg).toMatch(new RegExp(`<text[^>]*>${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</text>`));
     }
   });
 
-  it('部件名称行（ZWORK-34 ①）：P 行显示 partName，缺省落占位（旧数据兼容）', () => {
+  it('标题式部件名（ZWORK-36 ①）：加粗「编号 · 部件名称」，缺省落占位', () => {
     const named = buildSceneSvg(sceneOf([ann({ partName: '中框' })]), ALL, null);
     expect(named).toContain('>中框</text>');
-    expect(named).toContain('>P:</text>');
+    expect(named).toContain('>P01 ·</text>');
     const empty = buildSceneSvg(sceneOf([ann()]), ALL, null);
-    expect(empty).toContain('>点击输入部件名称</text>');
+    expect(empty).toContain('>未命名部件</text>');
   });
 
-  it('产品图矩形（ZWORK-34）：<image> 落 imageRect，缺省全幅（旧口径恒等）', () => {
+  it('产品图矩形（ZWORK-34）：<image> 按 imageRect，缺省全幅（旧口径恒等）', () => {
     const shifted = buildSceneSvg(
       { ...sceneOf([ann()]), imageRect: { x: 360, y: 0, w: 800, h: 600 } },
       ALL,
@@ -131,16 +127,15 @@ describe('SVG 文本可选中/可编辑（<text> 元素）', () => {
   it('特殊字符转义合法', () => {
     const s = buildSceneSvg(sceneOf([ann({ material: 'A&B<C>"D"' })]), ALL, null);
     expect(s).toContain('A&amp;B&lt;C&gt;&quot;D&quot;');
-    expect(s).not.toMatch(/<text[^>]*>[^<]*>/); // 文本节点内无裸 >（< 会被截断，一并排除）
+    expect(s).not.toMatch(/<text[^>]*>[^<]*>/); // 文本节点内不得出现 <（会被截断，一并排除）
   });
 });
 
-describe('收起态与视觉同源', () => {
-  it('收起标注画 28px 编号徽标而非展开卡', () => {
-    const svg = buildSceneSvg(sceneOf([ann({ collapsed: true })]), ALL, HREF);
-    expect(svg).not.toContain('sRGB HEX');
-    expect(svg).toContain('<circle cx="100" cy="100" r="14"');
-    expect(svg).toContain('>1</text>');
+describe('导出恒为卡体（ZWORK-36 去收起化）', () => {
+  it('卡体常驻：无收起态徽标分支（collapsed 字段已删、⌀28 徽标退役）', () => {
+    const svg = buildSceneSvg(sceneOf([ann()]), ALL, HREF);
+    expect(svg).toContain('#6E7F93'); // 卡体 C 行随卡导出
+    expect(svg).not.toContain('r="14"'); // 收起态 ⌀28 徽标不复存在
   });
 
   it('多标注按 产品图→引线→卡片→锚点 顺序绘制', () => {
@@ -155,10 +150,23 @@ describe('收起态与视觉同源', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it('空场景也产出合法空 SVG', () => {
+  it('空场景也产出合法 SVG', () => {
     const svg = buildSceneSvg(sceneOf([]), NONE, null);
     expect(svg).toContain('<svg');
     expect(svg.trimEnd().endsWith('</svg>')).toBe(true);
+  });
+});
+
+describe('锚点双环圆点（ZWORK-36 ④）：外环按 C 行颜色描边', () => {
+  it('外环描边 = 标注色值；未取色时中性灰环', () => {
+    const colored = buildSceneSvg(sceneOf([ann()]), ALL, HREF);
+    expect(colored).toContain('<circle cx="100" cy="100" r="6" fill="none" stroke="#6E7F93" stroke-width="1.5"');
+    const bare = buildSceneSvg(
+      sceneOf([ann({ color: { hex: '', r: 0, g: 0, b: 0 } })]),
+      ALL,
+      HREF,
+    );
+    expect(bare).toContain('<circle cx="100" cy="100" r="6" fill="none" stroke="#9AA1AC" stroke-width="1.5"');
   });
 });
 

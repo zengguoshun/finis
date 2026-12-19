@@ -23,9 +23,9 @@ mkdirSync(outDir, { recursive: true });
 const PORT = 5198;
 const URL = `http://localhost:${PORT}`;
 
-// 与 src/core/constants.ts / autoLayout.ts 一致（ZWORK-34 卡高 288）
+// 与 src/core/constants.ts / autoLayout.ts 一致（ZWORK-34 卡高 140）
 const CARD_W = 320;
-const CARD_H = 288;
+const CARD_H = 140;
 const COLUMN_GAP = 16;
 
 function assert(cond, msg) {
@@ -118,9 +118,14 @@ async function main() {
     // 手动拖动共存：拖走编辑中的 #6 → 手动位；继续打点 #7 → #6 手动位保留、#7 照常落列
     const head = await page.locator('.anno-card:not(.preview) .anno-card-head').boundingBox();
     assert(!!head, '编辑卡拖拽条可见');
-    await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2);
+    // 拖拽方向按视口自适应（打点即入列卡在左/右列，固定向左拖可能出视口被钳制）
+    const vp = page.viewportSize();
+    const cx = head.x + head.width / 2;
+    const cy = head.y + head.height / 2;
+    const dirX = cx > vp.width / 2 ? -120 : 120;
+    await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await page.mouse.move(head.x + head.width / 2 - 120, head.y + head.height / 2 + 90, { steps: 6 });
+    await page.mouse.move(cx + dirX, cy + 90, { steps: 6 });
     await page.mouse.up();
     await page.waitForTimeout(250);
     const dragged = (await snap()).annotations[5];
@@ -141,10 +146,13 @@ async function main() {
       '手动优先：拖过的卡保持手动位，不被后续打点强制归列',
     );
     const a7 = s2.annotations[6];
-    const colX7 = img2.x + img2.w + COLUMN_GAP; // 800,350 → 图右半
+    // 新卡照常落列：列位取两列几何之一（同列满载时按「溢到对列」口径让位，ZWORK-34 只增不重排）
+    const leftColX = img2.x - COLUMN_GAP - CARD_W;
+    const rightColX = img2.x + img2.w + COLUMN_GAP;
     assert(
-      Math.abs(a7.cardPos.x - colX7) <= 0.5 && !intersects(cardRect(a7), img2),
-      '#7 新卡照常落列（右列）且与产品图零重叠',
+      (Math.abs(a7.cardPos.x - leftColX) <= 0.5 || Math.abs(a7.cardPos.x - rightColX) <= 0.5) &&
+        !intersects(cardRect(a7), img2),
+      '#7 新卡照常落列（列位）且与产品图零重叠',
     );
     await page.mouse.move(6, 6);
     await page.waitForTimeout(200);

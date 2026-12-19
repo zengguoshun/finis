@@ -11,16 +11,16 @@ export const CARD_OFFSET: Pt = { x: 24, y: -24 };
 export const CARD_EDGE_MARGIN = 24;
 /** 多卡垂直顺延间距 */
 export const CARD_GAP = 16;
-export const CARD_HEAD_H = 28;
-export const CARD_FOOT_H = 44;
-export const CARD_ROW_H = 32;
-export const CARD_ROW_GAP = 8;
-export const CARD_BODY_PAD = 12;
-/** 5 行字段（部件名称 P / C/M/F/N，ZWORK-34 ①）+ 4 个行间距 + 上下内边距 */
-export const CARD_BODY_H = CARD_BODY_PAD * 2 + CARD_ROW_H * 5 + CARD_ROW_GAP * 4;
-export const CARD_H = CARD_HEAD_H + CARD_BODY_H + CARD_FOOT_H;
-/** 收起态徽标 */
-export const CARD_BADGE_SIZE = 28;
+/** 卡面（ZWORK-36 参考图版式）：标题行（加粗「编号 · 部件名称」＋右上角色点）＋ C/M/F/N 四行纯文本 */
+export const CARD_HEAD_H = 38;
+export const CARD_ROW_H = 20;
+export const CARD_ROW_GAP = 2;
+export const CARD_BODY_PAD = 8;
+/** 4 行字段（C/M/F/N）+ 3 个行间距 + 上下内边距 */
+export const CARD_BODY_H = CARD_BODY_PAD * 2 + CARD_ROW_H * 4 + CARD_ROW_GAP * 3;
+export const CARD_H = CARD_HEAD_H + CARD_BODY_H;
+/** 卡面圆角（token --r-card 10，ZWORK-36 参考图对齐） */
+export const CARD_R = 10;
 /** 边缘编号圆徽直径（压卡片朝锚点侧边缘、引线起点，ZWORK-16 8 行映射 #3） */
 export const CARD_BADGE_D = 22;
 
@@ -32,9 +32,10 @@ export const LEADER_W = 1;
 export const LEADER_W_ACTIVE = 2.5;
 export const LEADER_DOT_R = 3;
 
-// ===== 锚点（视觉规范 2.0：同心圆环＋实心点） =====
+// ===== 锚点（ZWORK-36 双环圆点：白底圆盘＋外环（C 行颜色描边）＋实心内点） =====
 export const ANCHOR_R = 6;
-export const ANCHOR_STROKE_W = 1;
+/** 外环线宽（ZWORK-36 双环口径加粗到 1.5） */
+export const ANCHOR_STROKE_W = 1.5;
 /** 内部实心点半径（⌀4px） */
 export const ANCHOR_DOT_R = 2;
 /** hover 光圈直径 24px */

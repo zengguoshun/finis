@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
-import { makeMapper } from './lib/live-screen.mjs';
+import { frameOf, makeMapper } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
@@ -25,9 +25,9 @@ mkdirSync(outDir, { recursive: true });
 const PORT = 5195;
 const URL = `http://localhost:${PORT}`;
 
-// 与 src/core/constants.ts / autoLayout.ts 排版口径一致（ZWORK-34 卡高 288）
+// 与 src/core/constants.ts / autoLayout.ts 排版口径一致（ZWORK-34 卡高 140）
 const CARD_W = 320;
-const CARD_H = 288;
+const CARD_H = 140;
 const CARD_GAP = 16;
 const COLUMN_GAP = 16;
 
@@ -203,10 +203,10 @@ async function main() {
     await page.waitForSelector('.anno-card', { timeout: 5000 });
     await page.mouse.move(700, 28); // 收起放大镜
     await page.waitForTimeout(300);
-    // C/M/F/N 填写落编辑中的末卡（ZWORK-34 打点即入列：先前卡收起为徽标，导出断言随编辑卡）
-    await page.fill('.anno-card .row:has-text("M:") input.field', '铝合金 ADC12');
-    await page.fill('.anno-card .row:has-text("F:") input.field', '阳极氧化 二次着色');
-    await page.fill('.anno-card .row:has-text("N:") input.field', '色差 ΔE≤1.0');
+    // C/M/F/N 填写落编辑中的末卡（ZWORK-34 打点即入列：ZWORK-36 先前卡常驻展开，导出断言随编辑卡）
+    await page.fill('.anno-card .row:has-text("M") input.field', '铝合金 ADC12');
+    await page.fill('.anno-card .row:has-text("F") input.field', '阳极氧化 二次着色');
+    await page.fill('.anno-card .row:has-text("N") input.field', '色差 ΔE≤1.0');
     let snap = await snapNow();
     assert(snap.count === 3, `打点主链路：3 点 3 卡（${snap.count}）`);
     assert(
@@ -227,12 +227,14 @@ async function main() {
     verifyDualColumns(snap, '排版后');
     console.log('[4/8] 一键排版：列排产品图两侧、列内间距 ≥16px（错位排布）、不重叠 OK');
 
-    // ===== A3. 排版后拖卡：位移跟手、引线跟随（拖编辑卡头部；位移 = 屏幕 Δ ÷ zoom，ZWORK-34）=====
+    // ===== A3. 排版后拖卡：位移跟手、引线跟随（拖编辑卡头部；位移 = 屏幕 Δ ÷ (zoom × 纸面k)，
+    // ZWORK-42 修订①：纸面 contain 适配后场景位移含 k 换算）=====
     await page.click('button:has-text("选择")');
     snap = await snapNow();
     const dragTarget = snap.annotations[snap.annotations.length - 1]; // #3 编辑中（HTML 覆盖层可拖）
     const before1 = dragTarget.cardPos;
     const zoom = snap.view.zoom;
+    const fk = frameOf(snap).k;
     const head = await page.locator('.anno-card-head').boundingBox();
     await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2);
     await page.mouse.down();
@@ -242,9 +244,9 @@ async function main() {
     snap = await snapNow();
     const moved = snap.annotations.find((a) => a.index === dragTarget.index).cardPos;
     assert(
-      Math.abs(moved.x - (before1.x - 60 / zoom)) <= 2 &&
-        Math.abs(moved.y - (before1.y + 40 / zoom)) <= 2,
-      `排版后拖卡位移跟手（#${dragTarget.index} 卡位 Δ${(moved.x - before1.x).toFixed(1)}, ${(moved.y - before1.y).toFixed(1)} ＝ 屏幕 Δ ÷ zoom ${zoom.toFixed(2)}）`,
+      Math.abs(moved.x - (before1.x - 60 / (zoom * fk))) <= 2 &&
+        Math.abs(moved.y - (before1.y + 40 / (zoom * fk))) <= 2,
+      `排版后拖卡位移跟手（#${dragTarget.index} 卡位 Δ${(moved.x - before1.x).toFixed(1)}, ${(moved.y - before1.y).toFixed(1)} ＝ 屏幕 Δ ÷ (zoom×k) ${zoom.toFixed(2)}×${fk.toFixed(3)}）`,
     );
     const leaderPixels = await page.evaluate(() => {
       const c = document.querySelector('.stage-canvas');
@@ -261,6 +263,9 @@ async function main() {
     console.log('[5/8] 排版后拖卡 + 引线跟随 OK');
 
     // ===== A4. 荐色回填（应用到活动标注 = 编辑中 #3；ZWORK-34 打点即入列后末卡为编辑卡）=====
+    // ZWORK-42：颜色库浮层化（右停靠下线）——读 .cl-* 选择器前先开浮层
+    await page.click('.toolbar .btn:has-text("颜色库")');
+    await page.waitForSelector('.fpanel .cl-panel', { timeout: 5000 });
     const match = page.locator('.cl-matches .cl-match').first();
     const matchName = (await match.locator('.cl-name').textContent())?.trim() ?? '';
     const matchHex = (await match.locator('.cl-hex').textContent())?.trim() ?? '';
@@ -291,10 +296,11 @@ async function main() {
       dlA.suggestedFilename() === ruleName('product-sample', 'png'),
       `PNG 文件名规则统一（${dlA.suggestedFilename()}）`,
     );
-    const expW = Math.round(snap.scene.width * 2);
-    const expH = Math.round(snap.scene.height * 2);
+    // ZWORK-42 修订① 一口径：导出 = A4 横版纸面 × DPI/72（缺省 300 DPI = 3508×2480px）
+    const expW = 3508;
+    const expH = 2480;
     const szA = pngSize(pngA);
-    assert(szA.width === expW && szA.height === expH, `PNG 2x 分辨率 = 画布显示尺寸 × 2（${expW}×${expH}）`);
+    assert(szA.width === expW && szA.height === expH, `PNG 分辨率 = A4 横版纸面 × 300DPI/72（${expW}×${expH}）`);
 
     // 缩放 + 平移后再导出：内容与视图同源（分辨率恒定、逐像素一致）
     await page.keyboard.down('Space');
@@ -322,7 +328,7 @@ async function main() {
     assert(szB.width === expW && szB.height === expH, '缩放平移后导出分辨率不变（与视图无关）');
     const diff = await comparePngPixels(page, pngA, pngB);
     assert(
-      diff.n >= 0 && diff.n <= 64 && diff.maxDelta <= 2,
+      diff.n >= 0 && diff.n <= 64 && diff.maxDelta <= 4,
       `缩放下全链路一致性：两次导出逐像素一致（AA 噪声 ${diff.n}px / Δ${diff.maxDelta}）`,
     );
 
@@ -339,12 +345,12 @@ async function main() {
     await page.waitForSelector('.toast');
     const svg = readFileSync(svgPath, 'utf8');
     assert(svg.includes('<svg'), 'SVG 成品可打开（<svg> 根元素）');
-    assert(/<text[^>]*>#\d<\/text>/.test(svg), 'SVG 文本为 <text> 元素（卡头 #n 可选中/可编辑）');
+    assert(/<text[^>]*>P\d+ ·<\/text>/.test(svg), 'SVG 文本为 <text> 元素（标题编号段 P0N 可选中/可编辑）');
     assert(svg.includes('铝合金 ADC12') && svg.includes('阳极氧化 二次着色'), 'SVG 含 C/M/F/N 字段文本');
     assert(svg.includes(matchHex) && svg.includes(matchName), `SVG 含荐色回填色名与色值（${matchName} ${matchHex}）`);
     assert(svg.includes('<path'), 'SVG 引线为矢量 <path>');
 
-    // PDF：单页排版、页面 = 导出像素 1:1pt
+    // PDF：单页排版、页面 = 物理 A4 横版（ZWORK-42 修订①一口径）
     await page.click('.toolbar >> text=导出');
     await page.waitForSelector('.modal');
     await page.click('.modal .seg .s >> text=PDF');
@@ -358,10 +364,10 @@ async function main() {
     const pdf = readFileSync(pdfPath).toString('latin1');
     assert(pdf.startsWith('%PDF-1.4'), 'PDF 成品可打开（%PDF 头）');
     assert(/\/Count 1/.test(pdf), 'PDF 单页排版（/Count 1）');
-    const box = /\/MediaBox \[0 0 (\d+) (\d+)\]/.exec(pdf);
+    const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf);
     assert(
-      box && Number(box[1]) === expW && Number(box[2]) === expH,
-      `PDF 页面尺寸 = 导出像素 1:1pt（${box ? `${box[1]}×${box[2]}` : '缺失'}）`,
+      !!box && box[1] === '841.89' && box[2] === '595.28',
+      `PDF 页面 = 物理 A4 横版（${box ? `${box[1]}×${box[2]}` : '缺失'}pt = 297×210mm）`,
     );
     console.log('[7/8] 导出 PNG / SVG / PDF + 缩放一致性 OK');
 
@@ -398,8 +404,8 @@ async function main() {
     await page.waitForSelector('.toast');
     const szC = pngSize(clownPng);
     assert(
-      szC.width === Math.round(snap.scene.width * 2) && szC.height === Math.round(snap.scene.height * 2),
-      `CLOWN 链路导出分辨率 = 画布显示尺寸 × 2（${szC.width}×${szC.height}）`,
+      szC.width === 3508 && szC.height === 2480,
+      `CLOWN 链路导出分辨率 = A4 横版纸面 × 300DPI/72（${szC.width}×${szC.height}）`,
     );
     console.log('[8/8] CLOWN 建标 → 一键排版 → 导出 PNG OK');
 

@@ -31,8 +31,7 @@ export interface Annotation {
   view?: string;
   /** 卡片左上角；创建时由 layout 落位，拖动写回 */
   cardPos: Pt;
-  /** true = 收起为 28px 编号徽标 */
-  collapsed: boolean;
+  // ZWORK-36 去收起化：collapsed 字段随收起态退役（卡片常驻展开，直接删字段；无工程落盘兼容负担）
   /** true = 锚点锁定（CLOWN 自动建标默认锁定），选中后点锁标可解锁微调 */
   anchorLocked?: boolean;
 }
@@ -77,27 +76,21 @@ export interface ExportInclude {
 /** Phase 2 F 导出引擎三格式 */
 export type ExportFormat = 'png' | 'svg' | 'pdf';
 
-/** 版式画布比例（Phase 4 D · ref-12）：自适应跟图片纵横比；其余为固定版式 */
-export type LayoutPreset = 'adaptive' | 'a0' | 'a3' | 'a4' | '16:9' | '1:1';
-
-/** 版式方向：纵向（portrait，短边×长边）/ 横向（landscape，对调） */
-export type LayoutOrientation = 'landscape' | 'portrait';
-
+/**
+ * 纸面与导出设置（ZWORK-42 修订①：版式比例 / 方向切换退役，全局固定 A4 横版纸面）。
+ * 三处 A4 口径统一：画布纸面页底 / 规格书 / 独立导出。
+ */
 export interface LayoutSettings {
-  preset: LayoutPreset;
-  orientation: LayoutOrientation;
-  /** 导出 DPI 72–600（默认 300）；仅固定版式生效（自适应走倍率口径） */
+  /** 导出 DPI 72–600（默认 300）：导出 = A4 横版纸面 × DPI / 72（300 DPI = 3508×2480px） */
   dpi: number;
 }
 
 export interface ExportOptions {
-  /** 自适应（旧口径）倍率：导出＝画布显示尺寸×倍率（拍板②） */
-  scale: 1 | 2 | 4;
+  /** 导出 DPI（72–600，钳制见 clampDpi）：导出 = A4 横版纸面 × DPI / 72 */
+  dpi: number;
   include: ExportInclude;
   /** 去扩展名的图片名 */
   basename: string;
-  /** 版式画布（Phase 4 D）：固定版式导出＝版式尺寸×DPI/72；缺省/自适应＝旧倍率口径 */
-  layout?: LayoutSettings;
 }
 
 export type Tool = 'point' | 'select' | 'eyedropper' | 'boxpick';

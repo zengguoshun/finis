@@ -56,7 +56,7 @@ CL_BLOCKS = [
 # 产品图上的 3 个打点位（自然像素）
 POINTS = [(700, 500), (1300, 1100), (150, 200)]
 
-CARD_W, CARD_H = 320, 248
+CARD_W, CARD_H = 320, 140
 CARD_GAP = 16
 MARGIN = 24
 LEADER_RGB = (27, 42, 22)  # COLOR.leader #1B2A16（视觉规范 2.0 引线色）
@@ -202,8 +202,22 @@ def leader_attach_count(page):
     return left["n"] + right["n"]
 
 
+MM_PT = 72 / 25.4
+PAGE_W = 297 * MM_PT  # A4 横版纸面（pt）
+PAGE_H = 210 * MM_PT
+
+
+def frame_of(sw, sh):
+    """纸面内容适配框（ZWORK-42 修订①：与 src/core/layoutCanvas.ts contentFrame 同口径）"""
+    if sw <= 0 or sh <= 0:
+        return 1.0, 0.0, 0.0
+    k = min(PAGE_W / sw, PAGE_H / sh)
+    return k, (PAGE_W - sw * k) / 2, (PAGE_H - sh * k) / 2
+
+
 class Mapper:
-    """自然坐标 → 屏幕坐标（由 snapshot 的 fitScale/view 推导，随缩放平移自动更新）"""
+    """自然坐标 → 屏幕坐标（由 snapshot 的 fitScale/view 推导，随缩放平移自动更新；
+    ZWORK-42 修订①：补纸面适配框 k/o（画布固定 A4 横版纸面））"""
 
     def __init__(self, page, nat_w, nat_h):
         self.page = page
@@ -216,9 +230,10 @@ class Mapper:
         fit = s["fitScale"]
         z = s["view"]["zoom"]
         pan = s["view"]["pan"]
+        k, ox, oy = frame_of(s["scene"]["width"], s["scene"]["height"])
         return {
-            "x": cbox["x"] + pan["x"] + nx * fit * z,
-            "y": cbox["y"] + pan["y"] + ny * fit * z,
+            "x": cbox["x"] + pan["x"] + (nx * fit * k + ox) * z,
+            "y": cbox["y"] + pan["y"] + (ny * fit * k + oy) * z,
         }
 
 
@@ -262,15 +277,12 @@ def open_card_by_anchor(page, mp, nx, ny):
 
 
 def export_as(page, fmt, scale_label="2x"):
-    """打开导出弹窗导出指定格式，返回 (下载文件路径, 文件名)"""
+    """打开导出弹窗导出指定格式，返回 (下载文件路径, 文件名)。
+    ZWORK-42 修订①：倍率 seg（1x/2x/4x）退役——导出 = A4 横版纸面 × DPI/72（缺省 300），
+    scale_label 参数保留兼容旧调用、不再点击。"""
     page.click(".toolbar >> text=导出")
     page.wait_for_selector(".modal")
     page.click(f".modal .seg .s >> text={fmt}")
-    if fmt in ("PNG", "JPG", "WebP"):
-        try:
-            page.click(f".modal .seg .s >> text={scale_label}", timeout=1500)
-        except Exception:
-            pass
     with page.expect_download(timeout=30000) as dl:
         page.click(".modal .mf .btn.primary")
     d = dl.value
@@ -338,9 +350,9 @@ def main():
 
         # ---- RT-03 C/M/F/N 标注卡 ----
         vals = {
-            "M:": f"PA-ADC12-{TODAY}",
-            "F:": f"阳极喷砂-{TODAY}",
-            "N:": f"ΔE≤1.0-{TODAY}",
+            "M": f"PA-ADC12-{TODAY}",
+            "F": f"阳极喷砂-{TODAY}",
+            "N": f"ΔE≤1.0-{TODAY}",
         }
         for row, v in vals.items():
             page.fill(f'.anno-card .row:has-text("{row}") input.field', v)
@@ -355,7 +367,7 @@ def main():
             for row, v in vals.items()
         )
         check("RT-03", "C/M/F/N 卡片：卡头编号 #N、三字段填写后重开仍在（数据持久）",
-              head_txt == "#1" and persisted, f"卡头「{head_txt}」字段回读 {'一致' if persisted else '不一致'}")
+              head_txt == "P01" and persisted, f"卡头「{head_txt}」字段回读 {'一致' if persisted else '不一致'}")
         shot(page, "RT-03-card-cmfn.png")
 
         # ---- RT-04 折线引线 ----
@@ -414,13 +426,14 @@ def main():
               f"卡片 Δ({dx:.1f},{dy:.1f}) 锚点保持={anchor_hold} 引线连卡像素 {lead_before}→{lead_after}")
         shot(page, "RT-06-drag-after-layout.png")
 
-        # ---- RT-07 荐色回填 + 停靠栏（冲突 2 前置）----
-        panel = page.locator(".cl-panel").bounding_box()
-        overlap_stage = not (
-            panel["x"] >= stage["x"] + stage["width"] - 2 or panel["x"] + panel["width"] <= stage["x"] + 2
-        )
-        check("RT-07a", "颜色库面板为右侧停靠栏：与画布无遮挡（左画布＋右面板）",
-              not overlap_stage, f"stage x[{stage['x']:.0f},{stage['x']+stage['width']:.0f}] panel x[{panel['x']:.0f},{panel['x']+panel['width']:.0f}]")
+        # ---- RT-07 荐色回填 + 颜色库浮层（冲突 2 前置；ZWORK-42：右停靠下线、颜色库浮层化）----
+        page.click('.toolbar .btn:has-text("颜色库")')
+        page.wait_for_selector(".fpanel", timeout=5000)
+        panel = page.locator(".fpanel").bounding_box()
+        # 浮层缺省贴右上（fixed 覆盖画布属预期、可拖动避让；旧「右停靠不遮挡」口径随停靠退役）
+        check("RT-07a", "颜色库浮层：工具栏开关、缺省贴右上（右停靠下线）",
+              panel is not None and panel["x"] + panel["width"] >= stage["x"] + stage["width"] - 24,
+              f"stage x[{stage['x']:.0f},{stage['x']+stage['width']:.0f}] fpanel x[{panel['x']:.0f},{panel['x']+panel['width']:.0f}]")
         match = page.locator(".cl-matches .cl-match").first
         match.wait_for(timeout=5000)
         m_name = (match.locator(".cl-name").text_content() or "").strip()
@@ -438,17 +451,19 @@ def main():
         page.fill(".cl-search", m_hex)
         page.wait_for_timeout(250)
         lib_rows = page.locator(".cl-lib-row").count()
-        check("RT-07c", "停靠面板内色卡检索可用", lib_rows >= 1, f"检索「{m_hex}」命中 {lib_rows} 条")
+        check("RT-07c", "颜色库浮层内色卡检索可用", lib_rows >= 1, f"检索「{m_hex}」命中 {lib_rows} 条")
         shot(page, "RT-07-suggest-dock.png")
+        page.click('.toolbar .btn:has-text("颜色库")')  # 收起浮层（后续画布命中检查按缺省关态）
+        page.wait_for_timeout(200)
 
-        # ---- RT-08 三格式导出一致性 ----
-        exp_w = round(scene_w * 2)
-        exp_h = round(scene_h * 2)
+        # ---- RT-08 三格式导出一致性（ZWORK-42 修订①一口径：A4 横版纸面 × 300DPI/72）----
+        exp_w = 3508
+        exp_h = 2480
         png_path, png_name = export_as(page, "PNG")
         w, h = png_size(png_path)
-        check("RT-08a", "PNG 成品：合法文件、2x 分辨率 = 画布显示尺寸 × 2",
+        check("RT-08a", "PNG 成品：合法文件、分辨率 = A4 横版纸面 × 300DPI/72",
               (w, h) == (exp_w, exp_h), f"{png_name} {w}x{h}（期望 {exp_w}x{exp_h}）")
-        # 与画布所见比对：导出缩半 vs 画布场景区
+        # 与画布所见比对：导出缩半 vs 画布纸面区（ZWORK-42 修订①：画布纸面 = A4 横，内容 contain 适配）
         canvas_path = os.path.join(ART, "canvas-view.png")
         page.locator(".stage-canvas").screenshot(path=canvas_path)
         half_path = os.path.join(ART, "export-half.png")
@@ -457,11 +472,11 @@ def main():
         s2 = snapshot(page)
         cbox = page.locator(".stage-canvas").bounding_box()
         z2 = s2["view"]["zoom"]
-        # 画布元素截图坐标 = 元素内 CSS px；场景原点 = view.pan（舞台坐标）
+        # 画布元素截图坐标 = 元素内 CSS px；纸面原点 = view.pan（舞台坐标）
         x0 = s2["view"]["pan"]["x"] - (cbox["x"] - page.locator(".stage").bounding_box()["x"])
         y0 = s2["view"]["pan"]["y"] - (cbox["y"] - page.locator(".stage").bounding_box()["y"])
         cropped = can.crop(
-            (round(x0), round(y0), round(x0 + scene_w * z2), round(y0 + scene_h * z2))
+            (round(x0), round(y0), round(x0 + PAGE_W * z2), round(y0 + PAGE_H * z2))
         ).resize((w // 2, h // 2), Image.LANCZOS)
         crop_path = os.path.join(ART, "canvas-crop.png")
         cropped.save(crop_path)
@@ -485,10 +500,10 @@ def main():
         pdf_path, pdf_name = export_as(page, "PDF")
         pdf = open(pdf_path, "rb").read()
         pdf_txt = pdf.decode("latin-1", errors="ignore")
-        mb_ok = re.search(rf"/MediaBox\s*\[0\s+0\s+{exp_w}\s+{exp_h}\]", pdf_txt) is not None
+        mb_ok = re.search(r"/MediaBox\s*\[0\s+0\s+841\.89\s+595\.28\]", pdf_txt) is not None
         pdf_ok = pdf_txt.startswith("%PDF-1.") and "/Count 1" in pdf_txt and mb_ok
-        check("RT-08d", "PDF 成品：可打开、单页 (/Count 1)、页面 1:1pt = 导出像素",
-              pdf_ok, f"{pdf_name} {len(pdf)} 字节 MediaBox {exp_w}x{exp_h} 匹配={mb_ok}")
+        check("RT-08d", "PDF 成品：可打开、单页 (/Count 1)、页面 = 物理 A4 横版（841.89×595.28pt）",
+              pdf_ok, f"{pdf_name} {len(pdf)} 字节 MediaBox 841.89x595.28 匹配={mb_ok}")
         shot(page, "RT-08-export.png")
 
         # ---- RT-09 缩放 205% + 平移全链路一致性（冲突 3）----
@@ -563,7 +578,8 @@ def main():
               f"缩放 {ztxt}（当前 {zoom_now:.3f}）取色 {new_ann['hex']} vs {exp_zoom_hex}；导出 {w2}x{h2} / {wf}x{hf}；两次导出差异 {n2}px/Δ{maxd2}")
         shot(page, "RT-09-zoom205.png")
 
-        # ---- RT-13 右列卡片/锁标不被停靠栏遮挡 ----
+        # ---- RT-13 右列卡片/锁标不被面板遮挡（ZWORK-42：右停靠下线、颜色库浮层化）----
+        # 浮层缺省关闭＝画布全宽（卡片不被遮挡口径的缺省态）；浮层开合归 RT-13b（工具栏开关）
         clear_selection(page)
         page.click(".zc-btn.fit")  # 回到适应窗口，保证被检卡片在视口内
         page.wait_for_timeout(250)
@@ -573,7 +589,7 @@ def main():
         open_card_by_anchor(page, mp, right["anchor"]["x"] / s["fitScale"], right["anchor"]["y"] / s["fitScale"])
         head = page.locator(".anno-card-head").bounding_box()
         el = page.evaluate(
-            "([x,y]) => { const e = document.elementFromPoint(x,y); return { tag: e ? e.tagName : '', cls: e ? e.className : '', inPanel: !!(e && e.closest('.cl-panel')) }; }",
+            "([x,y]) => { const e = document.elementFromPoint(x,y); return { tag: e ? e.tagName : '', cls: e ? e.className : '', inPanel: !!(e && (e.closest('.fpanel') || e.closest('.cl-panel'))) }; }",
             [head["x"] + head["width"] / 2, head["y"] + head["height"] / 2],
         )
         chip = page.locator(".lock-chip")
@@ -582,21 +598,21 @@ def main():
         if chip.count():
             cb = chip.first.bounding_box()
             ce = page.evaluate(
-                "([x,y]) => { const e = document.elementFromPoint(x,y); return { cls: e ? String(e.className) : '', inPanel: !!(e && e.closest('.cl-panel')) }; }",
+                "([x,y]) => { const e = document.elementFromPoint(x,y); return { cls: e ? String(e.className) : '', inPanel: !!(e && (e.closest('.fpanel') || e.closest('.cl-panel'))) }; }",
                 [cb["x"] + cb["width"] / 2, cb["y"] + cb["height"] / 2],
             )
             chip_ok = not ce["inPanel"]
             chip_info = f"锁标命中元素「{ce['cls']}」被面板拦截={ce['inPanel']}"
-        check("RT-13", "停靠栏形态：右列卡片可点、锁标可点（均未被 .cl-panel 遮挡）",
+        check("RT-13", "浮层形态（缺省关）：右列卡片可点、锁标可点（均未被面板遮挡）",
               not el["inPanel"] and chip_ok, f"卡片头命中元素「{el['cls']}」被面板拦截={el['inPanel']}；{chip_info}")
-        # 收起/展开
-        page.click(".cl-collapse")
+        # 浮层开合（工具栏「颜色库」开关；收起只走按钮，Esc 不参与——拍板②）
+        page.click('.toolbar .btn:has-text("颜色库")')
         page.wait_for_timeout(200)
-        collapsed = page.locator(".cl-panel.collapsed").count() == 1
-        page.click(".cl-collapse")
+        opened = page.locator(".fpanel").count() == 1
+        page.click('.toolbar .btn:has-text("颜色库")')
         page.wait_for_timeout(200)
-        expanded = page.locator(".cl-panel.collapsed").count() == 0
-        check("RT-13b", "停靠面板收起/展开可用", collapsed and expanded, f"收起={collapsed} 展开={expanded}")
+        closed = page.locator(".fpanel").count() == 0
+        check("RT-13b", "浮层开合可用（工具栏开关，单浮层互斥）", opened and closed, f"开={opened} 关={closed}")
         shot(page, "RT-13-panel-hit.png")
 
         # ================= CLOWN 链路（新页面） =================
@@ -715,6 +731,9 @@ def main():
         page.mouse.move(head["x"] + head["width"] / 2 - 40, head["y"] + head["height"] / 2 + 25, steps=6)
         page.mouse.up()
         page.wait_for_timeout(150)
+        # ZWORK-42：荐色读 .cl-* 选择器前先开颜色库浮层
+        page.click('.toolbar .btn:has-text("颜色库")')
+        page.wait_for_selector(".fpanel", timeout=5000)
         m = page.locator(".cl-matches .cl-match").first
         m.wait_for(timeout=5000)
         m_hex2 = (m.locator(".cl-hex").text_content() or "").strip()
@@ -724,12 +743,10 @@ def main():
         edited = s["annotations"][1]
         png3, png3_name = export_as(page, "PNG")
         w3, h3 = png_size(png3)
-        scene_w3 = CLW * s["fitScale"]
-        scene_h3 = CLH * s["fitScale"]
         ok3 = (
             s["count"] == 8
             and edited["hex"].upper() == m_hex2.upper()
-            and (w3, h3) == (round(scene_w3 * 2), round(scene_h3 * 2))
+            and (w3, h3) == (3508, 2480)
             and js_errors == []
         )
         check("RT-12", "复合冲突链路（排版后拖卡→荐色回填→导出）：状态一致、成品合法、无 JS 错误",

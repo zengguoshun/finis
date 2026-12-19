@@ -24,9 +24,9 @@ mkdirSync(outDir, { recursive: true });
 const PORT = 5193;
 const URL = `http://localhost:${PORT}`;
 
-// 与 src/core/constants.ts / autoLayout.ts 一致的排版口径（ZWORK-34 卡高 288）
+// 与 src/core/constants.ts / autoLayout.ts 一致的排版口径（ZWORK-34 卡高 140）
 const CARD_W = 320;
-const CARD_H = 288;
+const CARD_H = 140;
 const COLUMN_GAP = 16;
 
 function assert(cond, msg) {
@@ -53,7 +53,7 @@ const cardRect = (a) => ({ x: a.cardPos.x, y: a.cardPos.y, w: CARD_W, h: CARD_H 
 
 /** 零重叠 / 列位 / 避让产品图几何断言（场景坐标，从快照现算）。
  *  pairwise=true 附加卡体两两零重叠（一键整理 stackColumn 保证；打点后为 TC-07 可见占位口径，
- *  收起徽标不占卡位，隐藏卡槽允许让位堆叠，全展开自动整理即归位） */
+ *  ZWORK-36 去收起化：卡体恒常驻、恒按卡体占位） */
 function assertLayout(snap, label, { pairwise = false } = {}) {
   const img = snap.scene.imageRect;
   const leftX = img.x - COLUMN_GAP - CARD_W;
@@ -116,11 +116,19 @@ async function main() {
       // 实时映射（ZWORK-34：打点落列会扩画布＋自适应，静态视图值失效）
       const { snap, toScreen, sceneToScreen } = makeMapper(page);
 
-      // 打 6 个点（产品块内，左 3 右 3；每行先右后左避开编辑卡覆盖层）
+      // 打 6 个点（产品块内，左 3 右 3；每行先右后左——行优先保证左右列同步填满、
+      // 第三行两列皆满走 expand.bottom 扩画布，卡片仍落锚点同侧列）。
+      // ZWORK-42 修订①：纸面 contain 适配后屏幕间距变密，选中锚点的锁标胶囊
+      // （.lock-chip 在锚点右下/左下 y+14~42）会盖住下一个落点——每次打点前
+      // 切「选择」点图内空白取消选中（胶囊随选中消失）再切回「打点」
       const xs = [Math.round(sc.w * 0.62), Math.round(sc.w * 0.38)];
       const ys = [Math.round(sc.h * 0.36), Math.round(sc.h * 0.5), Math.round(sc.h * 0.64)];
+      const clearPt = await toScreen(Math.round(sc.w * 0.12), Math.round(sc.h * 0.12));
       for (const y of ys) {
         for (const x of xs) {
+          await page.click('.toolbar .btn:has-text("选择")');
+          await page.mouse.click(clearPt.x, clearPt.y);
+          await page.click('.toolbar .btn:has-text("打点")');
           const p = await toScreen(x, y);
           await page.mouse.click(p.x, p.y);
           await page.waitForTimeout(200);
@@ -129,7 +137,10 @@ async function main() {
       await page.waitForSelector('.anno-card', { timeout: 5000 });
       await page.mouse.move(6, 6); // 收起放大镜（离开画布）
       await page.waitForTimeout(300);
-      assert((await snap()).annotations.length === 6, `${sc.name}：打点 x6 完成（打点即入列）`);
+      {
+        const got = (await snap()).annotations.length;
+        assert(got === 6, `${sc.name}：打点 x6 完成（打点即入列，实际 ${got} 条）`);
+      }
       assertLayout(await snap(), `${sc.name} 打点后`);
       if (sc.shots) {
         await page.screenshot({ path: join(outDir, 'selftest-tidy-before.png') });
@@ -212,26 +223,11 @@ async function main() {
           `幂等：重复执行「一键整理」画布渲染一致（仅光栅 AA/阴影噪声 ${diff.n}px / Δ${diff.maxDelta}）`,
         );
 
-        // hover 预览：收起徽标 hover → 预览卡落在该卡列卡位（同一 drawCard 口径）
-        await page.click('button:has-text("选择")');
-        const s = await snap();
-        const first = s.annotations[0];
-        const badge = await sceneToScreen(first.anchor.x, first.anchor.y);
-        await page.mouse.move(badge.x, badge.y);
-        await page.waitForTimeout(300);
-        const preview = await page.locator('.anno-card.preview').boundingBox();
-        const slot = await sceneToScreen(first.cardPos.x, first.cardPos.y);
-        assert(
-          !!preview && Math.abs(preview.x - slot.x) <= 2 && Math.abs(preview.y - slot.y) <= 2,
-          `hover 预览卡落在列卡位（预览 ${preview ? `${preview.x.toFixed(0)},${preview.y.toFixed(0)}` : 'n/a'}，槽位 ${slot.x.toFixed(0)},${slot.y.toFixed(0)}）`,
-        );
         await page.mouse.move(6, 6);
         await page.screenshot({ path: join(outDir, 'selftest-tidy-hover.png') });
 
         // 整理前后对比截图（用户反馈口径：卡片排在图片上面遮挡产品 → 整理后排到产品图两边）：
-        // 全展开后拖 3 张卡压到产品图上 = 整理前；一键整理 = 整理后（卡体×产品图零交）
-        await page.click('button:has-text("全展开")');
-        await page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
+        // ZWORK-36 去收起化：无「全展开」按钮、卡体恒常驻——直接拖卡压图 = 整理前
         await page.click('button:has-text("选择")');
         const sShots = await snap();
         const imgC = sShots.scene.imageRect;

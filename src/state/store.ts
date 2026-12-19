@@ -43,14 +43,13 @@ export interface AppState {
   tool: Tool;
   /** 正在编辑的标注卡（HTML 覆盖层） */
   editingId: string | null;
-  /** 收起态 hover 预览 */
-  previewId: string | null;
   exportOpen: boolean;
   exporting: boolean;
   /** 规格书多页贯通预览 / 导出（Phase 4 C · ZWORK-24） */
   bookOpen: boolean;
-  exportOpts: { format: ExportFormat; scale: 1 | 2 | 4; include: ExportInclude };
-  /** 版式画布（Phase 4 D · ref-12）：自适应跟图片纵横比（=旧倍率口径）或固定 A0/A3/A4/16:9/1:1，横竖切换 */
+  /** 倍率 seg（1x/2x/4x）随 ZWORK-42 修订①退役：纸面固定 A4 横后旧倍率口径无锚点 */
+  exportOpts: { format: ExportFormat; include: ExportInclude };
+  /** 纸面与导出（ZWORK-42 修订①）：全局固定 A4 横版纸面，只剩导出 DPI */
   layout: LayoutSettings;
   toast: ToastState | null;
   importProgress: number | null;
@@ -61,6 +60,12 @@ export interface AppState {
   nextIndex: number;
   /** CMF 规格汇总表视图开合（Phase 4 A · ZWORK-22） */
   summaryOpen: boolean;
+  /**
+   * 工具栏浮层（ZWORK-42）：右停靠面板下线后的浮层开关，同一时刻至多开一个
+   * （单字段天然互斥）。拖动位置是浮层壳内 local state，不进 store。
+   * 「版式」浮层随修订①退役（内容只剩 DPI，已移入导出弹窗）。
+   */
+  floatPanel: 'colorLib' | null;
   /** 点行定位标注 / 快速定位标签：画布消费后按 seq 平移居中锚点 */
   locate: { id: string; seq: number } | null;
   /** 用户色卡（导入 ＋ 收回数据库入库）：与内置库合并参与荐色与检索 */
@@ -74,23 +79,22 @@ export const initialState: AppState = {
   tool: 'point',
   view: IDENTITY_VIEW,
   editingId: null,
-  previewId: null,
   exportOpen: false,
   exporting: false,
   bookOpen: false,
   exportOpts: {
     format: 'png',
-    scale: 2,
     include: { image: true, cards: true, leaders: true },
   },
-  // 版式缺省自适应（= 旧倍率口径，主链路不变）；DPI 默认 300
-  layout: { preset: 'adaptive', orientation: 'portrait', dpi: DPI_DEFAULT },
+  // 纸面固定 A4 横（ZWORK-42 修订①）：只剩导出 DPI，默认 300
+  layout: { dpi: DPI_DEFAULT },
   toast: null,
   importProgress: null,
   basename: '产品图',
   history: emptyHistory,
   nextIndex: 1,
   summaryOpen: false,
+  floatPanel: null,
   locate: null,
   userSwatches: [],
 };
@@ -119,27 +123,26 @@ export type Action =
   | { type: 'MOVE_CARD'; id: string; pos: Pt }
   | { type: 'MOVE_ANCHOR'; id: string; pos: Pt }
   | { type: 'AUTO_LAYOUT'; mode?: LayoutMode }
-  /** 一键全展开（ZWORK-29）：全部展开；editingId 不变（编辑中的卡保持编辑态） */
-  | { type: 'EXPAND_ALL' }
-  /** 一键全收起（ZWORK-29）：全部收起并清 editingId/selectedId（编辑内容实时绑定无丢失） */
-  | { type: 'COLLAPSE_ALL' }
+  // ZWORK-36 去收起化：EXPAND_ALL / COLLAPSE_ALL（ZWORK-29 全展开/全收起）随收起态退役
   | { type: 'DELETE_ANNOTATION'; id: string }
   | { type: 'UNDO' }
   | { type: 'SELECT'; id: string | null }
   | { type: 'START_EDIT'; id: string }
+  /** 退出编辑态（Esc / 点空白 / 卡片「完成」都走它）：卡体保持展开，不再收起 */
   | { type: 'FINISH_EDIT' }
-  | { type: 'SET_PREVIEW'; id: string | null }
   | { type: 'OPEN_EXPORT' }
   | { type: 'CLOSE_EXPORT' }
   /** 规格书多页贯通（Phase 4 C · ZWORK-24）：预览 / 导出弹窗 */
   | { type: 'OPEN_BOOK' }
   | { type: 'CLOSE_BOOK' }
   | { type: 'SET_EXPORT_FORMAT'; format: ExportFormat }
-  | { type: 'SET_EXPORT_SCALE'; scale: 1 | 2 | 4 }
   | { type: 'TOGGLE_EXPORT_INCLUDE'; key: keyof ExportInclude }
   | { type: 'SET_EXPORTING'; value: boolean }
-  /** 版式画布（Phase 4 D）：比例 / 方向 / 导出 DPI 任改（DPI 钳制 72–600） */
+  /** 纸面与导出（ZWORK-42 修订①）：导出 DPI 任改（钳制 72–600）；比例/方向已随修订退役 */
   | { type: 'SET_LAYOUT'; patch: Partial<LayoutSettings> }
+  /** 工具栏浮层（ZWORK-42）：同面板再点＝收起；开 B 自动收 A（单字段互斥） */
+  | { type: 'TOGGLE_FLOAT_PANEL'; panel: 'colorLib' }
+  | { type: 'CLOSE_FLOAT_PANEL' }
   | { type: 'SHOW_TOAST'; kind: 'ok' | 'err'; text: string }
   | { type: 'HIDE_TOAST' }
   | { type: 'SET_SUMMARY_OPEN'; open: boolean }
@@ -240,7 +243,6 @@ function removeAnnotation(state: AppState, id: string): AppState {
     views,
     scene: active ? active.scene : state.scene,
     editingId: state.editingId === id ? null : state.editingId,
-    previewId: state.previewId === id ? null : state.previewId,
     history: forget(state.history, id),
   };
 }
@@ -268,7 +270,6 @@ export function reducer(state: AppState, action: Action): AppState {
         basename: action.basename,
         importProgress: null,
         editingId: null,
-        previewId: null,
         history: emptyHistory,
         nextIndex: 1,
       };
@@ -289,7 +290,6 @@ export function reducer(state: AppState, action: Action): AppState {
         view: view.viewport,
         importProgress: null,
         editingId: null,
-        previewId: null,
       };
     }
     case 'SWITCH_VIEW': {
@@ -302,7 +302,6 @@ export function reducer(state: AppState, action: Action): AppState {
         scene: target.scene,
         view: target.viewport,
         editingId: null,
-        previewId: null,
       };
     }
     case 'IMPORT_ERROR':
@@ -329,26 +328,17 @@ export function reducer(state: AppState, action: Action): AppState {
         : { ...action.annotation, view: activeLabel(state) };
       const next = mapScene(state, (s) => {
         // 打点即入列（ZWORK-34 ④）：落位坐标为扩展前坐标，applyExpand 统一平移到位
-        let scene: Scene = {
+        const scene: Scene = {
           ...s,
           annotations: [...s.annotations, annotation],
           selectedId: annotation.id,
         };
-        // 新打点自动收起正在编辑的卡片
-        if (state.editingId) {
-          scene = {
-            ...scene,
-            annotations: scene.annotations.map((a) =>
-              a.id === state.editingId ? { ...a, collapsed: true } : a,
-            ),
-          };
-        }
+        // ZWORK-36 去收起化：新打点不再收起正在编辑的卡片（旧卡保持展开，editingId 切到新卡）
         return action.expand ? applyExpand(scene, action.expand) : scene;
       });
       return {
         ...next,
         editingId: annotation.id,
-        previewId: null,
         history: pushCreate(state.history, annotation.id),
         // 编号跨视图顺延（Phase 4 B）：nextIndex 全局单调递增，删除不重排
         nextIndex: Math.max(state.nextIndex, annotation.index + 1),
@@ -360,23 +350,16 @@ export function reducer(state: AppState, action: Action): AppState {
       const stamped = action.annotations.map((a) => (a.view ? a : { ...a, view: label }));
       let history = state.history;
       for (const a of stamped) history = pushCreate(history, a.id);
-      const editingId = state.editingId;
       const next = mapScene(state, (s) => ({
         ...s,
         ...(action.layoutMode ? { layoutMode: action.layoutMode } : {}),
-        // 与新建打点一致：批量建标自动收起编辑中的卡片
-        annotations: [
-          ...s.annotations.map((a) =>
-            a.id === editingId ? { ...a, collapsed: true } : a,
-          ),
-          ...stamped,
-        ],
+        // ZWORK-36 去收起化：批量建标不再收起编辑中的卡片（卡体常驻展开）
+        annotations: [...s.annotations, ...stamped],
         selectedId: null,
       }));
       return {
         ...next,
         editingId: null,
-        previewId: null,
         history,
         nextIndex: Math.max(
           state.nextIndex,
@@ -420,29 +403,8 @@ export function reducer(state: AppState, action: Action): AppState {
         return applyExpand(placed, plan.expand);
       });
     }
-    case 'EXPAND_ALL': {
-      // 一键全展开（ZWORK-29）：全部 collapsed: false，editingId 不变（编辑中的卡保持编辑态，
-      // 其余为展开非编辑态）；展开态是视图状态——不入 undo 栈。卡体重叠由调用方（Toolbar）
-      // 连发 AUTO_LAYOUT 避让（与手动「一键整理」同一纯函数，幂等）。
-      if (!state.scene?.annotations.some((a) => a.collapsed)) return state; // 幂等：原引用返回
-      return mapScene(state, (s) => ({
-        ...s,
-        annotations: s.annotations.map((a) => (a.collapsed ? { ...a, collapsed: false } : a)),
-      }));
-    }
-    case 'COLLAPSE_ALL': {
-      // 一键全收起（ZWORK-29）：全部 collapsed: true，清 editingId / selectedId（避免选中
-      // 隐藏卡体）/ previewId（避免残留 hover 预览）；编辑内容实时绑定无丢失，不入 undo 栈
-      return {
-        ...mapScene(state, (s) => ({
-          ...s,
-          selectedId: null,
-          annotations: s.annotations.map((a) => (a.collapsed ? a : { ...a, collapsed: true })),
-        })),
-        editingId: null,
-        previewId: null,
-      };
-    }
+    // ZWORK-36 去收起化：EXPAND_ALL / COLLAPSE_ALL（ZWORK-29 全展开/全收起）随收起态退役，
+    // 原「全展开/全收起」工具栏按钮一并移除；卡片常驻展开，无展开态可管理
     case 'DELETE_ANNOTATION':
       return removeAnnotation(state, action.id);
     case 'UNDO': {
@@ -455,31 +417,14 @@ export function reducer(state: AppState, action: Action): AppState {
       return mapScene(state, (s) => ({ ...s, selectedId: action.id }));
     case 'START_EDIT':
       return {
-        ...mapScene(state, (s) => ({
-          ...s,
-          selectedId: action.id,
-          annotations: s.annotations.map((a) =>
-            a.id === action.id ? { ...a, collapsed: false } : a,
-          ),
-        })),
+        ...mapScene(state, (s) => ({ ...s, selectedId: action.id })),
         editingId: action.id,
-        previewId: null,
       };
     case 'FINISH_EDIT': {
+      // ZWORK-36 去收起化：只退出编辑态（Esc / 点空白 / 卡片「完成」都走它），卡体保持展开
       if (!state.editingId) return state;
-      const editingId = state.editingId;
-      return {
-        ...mapScene(state, (s) => ({
-          ...s,
-          annotations: s.annotations.map((a) =>
-            a.id === editingId ? { ...a, collapsed: true } : a,
-          ),
-        })),
-        editingId: null,
-      };
+      return { ...state, editingId: null };
     }
-    case 'SET_PREVIEW':
-      return { ...state, previewId: action.id };
     case 'OPEN_EXPORT':
       return { ...state, exportOpen: true };
     case 'CLOSE_EXPORT':
@@ -490,8 +435,6 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, bookOpen: false };
     case 'SET_EXPORT_FORMAT':
       return { ...state, exportOpts: { ...state.exportOpts, format: action.format } };
-    case 'SET_EXPORT_SCALE':
-      return { ...state, exportOpts: { ...state.exportOpts, scale: action.scale } };
     case 'TOGGLE_EXPORT_INCLUDE':
       return {
         ...state,
@@ -515,6 +458,11 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, toast: null };
     case 'SET_SUMMARY_OPEN':
       return { ...state, summaryOpen: action.open };
+    case 'TOGGLE_FLOAT_PANEL':
+      // 同面板再点＝收起；开 B 自动收 A（单字段互斥，同一时刻至多一个浮层）
+      return { ...state, floatPanel: state.floatPanel === action.panel ? null : action.panel };
+    case 'CLOSE_FLOAT_PANEL':
+      return { ...state, floatPanel: null };
     case 'LOCATE': {
       // ID 关联 / 跨视图定位浮层（Phase 4 B）：标注不在当前视图 → 先切到其视图
       // （缩放平移随视图恢复），再由画布把锚点平移居中；seq 递增保证同 id 重复定位也生效
@@ -528,7 +476,6 @@ export function reducer(state: AppState, action: Action): AppState {
               scene: hit.view.scene,
               view: hit.view.viewport,
               editingId: null,
-              previewId: null,
             }
           : state;
       return {

@@ -5,7 +5,7 @@
  * 3. 平移（空格拖拽 / 选择模式空白拖拽）后取色换算不漂移；
  * 4. 200% 缩放下拖卡：引线跟随无跳动；
  * 5. 平移+缩放后导出与视图同源：两次导出内容逐像素一致（Chromium 光栅 AA 噪声 ±1/255 除外）、
- *    分辨率恒为画布显示尺寸×倍率。
+ *    分辨率恒为 A4 横版纸面 × DPI/72（ZWORK-42 修订①一口径）。
  *
  * 运行：npm run selftest:viewport
  * 产物：out/selftest-viewport-zoom.png、out/export-view-a.png、out/export-view-b.png
@@ -137,17 +137,25 @@ async function main() {
     await page.waitForSelector('.drop', { state: 'detached', timeout: 10000 });
     console.log('[3/7] 导入产品图成功');
 
-    // 适应窗口后的视图几何（导入即 fit、居中，zoom=100%）
+    // 适应窗口后的视图几何（导入即 fit、居中；ZWORK-42 修订①：画布纸面固定 A4 横、
+    // 内容 contain 适配进纸面，屏幕 = ((场景 × k + o) × zoom + pan)，与 core/layoutCanvas 同口径）
     const fitScale = Math.min(1440 / NAT_W, (900 - TOOLBAR_H) / NAT_H, 1);
     const sceneW = NAT_W * fitScale;
     const sceneH = NAT_H * fitScale;
-    // 居中口径按 .stage 实测（Phase 3 集成：右侧停靠面板后舞台宽 ≠ 窗口宽）
+    const MM_PT = 72 / 25.4;
+    const pageW = 297 * MM_PT;
+    const pageH = 210 * MM_PT;
+    const k = Math.min(pageW / sceneW, pageH / sceneH);
+    const ox = (pageW - sceneW * k) / 2;
+    const oy = (pageH - sceneH * k) / 2;
+    // 居中口径按 .stage 实测（Phase 3 集成：面板开合后舞台宽 ≠ 窗口宽）
     const stageBox = await page.locator('.stage').boundingBox();
-    const offsetX = stageBox.x + (stageBox.width - sceneW) / 2;
-    const offsetY = stageBox.y + (stageBox.height - sceneH) / 2;
+    const fitZoom = Math.min(stageBox.width / pageW, stageBox.height / pageH, 1);
+    const panX = (stageBox.width - pageW * fitZoom) / 2;
+    const panY = (stageBox.height - pageH * fitZoom) / 2;
     // 产品色块中心（800,600）的屏幕坐标
-    const px = offsetX + 800 * fitScale;
-    const py = offsetY + 600 * fitScale;
+    const px = stageBox.x + panX + (800 * fitScale * k + ox) * fitZoom;
+    const py = stageBox.y + panY + (600 * fitScale * k + oy) * fitZoom;
 
     const readZoomPct = async () =>
       parseInt((await page.textContent('.toolbar .zoom')).replace('%', ''), 10);
@@ -156,14 +164,14 @@ async function main() {
       '导入即「适应窗口」100%（本用例以此为缩放基准）',
     );
 
-    /** 点击打点 → 读 HEX → Esc 收起 → Delete 删除，回到干净状态 */
+    /** 点击打点 → 读 HEX → Esc 退出编辑态 → Delete 删除，回到干净状态 */
     const clickAndReadHex = async (x, y, expectIndex) => {
       await page.mouse.click(x, y);
       await page.waitForSelector('.anno-card .hex', { timeout: 5000 });
       const hex = await page.inputValue('.anno-card .hex');
       const num = await page.textContent('.anno-card-head .num');
-      // 卡片 2.0（ZWORK-16）：卡头编号为 #n（与 selftest.mjs 口径一致）
-      assert(num.trim() === `#${expectIndex}`, `打点生成第 ${expectIndex} 条标注（编号 ${num.trim()}）`);
+      // ZWORK-36 参考图版式：标题编号段为「P0N ·」（与 selftest.mjs 口径一致）
+      assert(num.trim() === `P${String(expectIndex).padStart(2, '0')} ·`, `打点生成第 ${expectIndex} 条标注（标题编号 ${num.trim()}）`);
       await page.keyboard.press('Escape');
       await page.keyboard.press('Delete');
       await page.waitForSelector('.anno-card', { state: 'detached', timeout: 5000 });
@@ -183,9 +191,13 @@ async function main() {
     // ===== 4. 1:1 基准 + 缩放 25%~400% 取色一致（验收） =====
     const baselineHex = await clickAndReadHex(px, py, 1);
     assert(baselineHex === '#6E7F93', `1:1 打点取色 HEX 正确（${baselineHex}）`);
-    let zoom = 1;
-    const wheelTo = async (totalDeltaY) => {
-      await page.mouse.move(px, py); // 滚轮以光标为锚：特征点保持在光标下
+    let zoom = (await readZoomPct()) / 100;
+    const wheelTo = async (totalDeltaY, at = null) => {
+      // 滚轮以光标为锚：特征点保持在光标下（at 缺省 = 基准点，可指定锚点）
+      const anchor = at ?? { x: px, y: py };
+      await page.mouse.move(anchor.x, anchor.y);
+      // ZWORK-34 打点即入列会扩画布＋自动「适应窗口」：缩放模型每次以当前读数为基准
+      zoom = (await readZoomPct()) / 100;
       const chunk = totalDeltaY > 0 ? 120 : -120;
       for (let d = 0; d < Math.abs(totalDeltaY); d += 120) {
         await page.mouse.wheel(0, chunk);
@@ -193,7 +205,7 @@ async function main() {
         await page.waitForTimeout(30);
       }
       const pct = await readZoomPct();
-      assert(pct === Math.round(zoom * 100), `滚轮缩放后读数 = ${Math.round(zoom * 100)}%（当前 ${pct}%）`);
+      assert(Math.abs(pct - Math.round(zoom * 100)) <= 1, `滚轮缩放后读数 = ${Math.round(zoom * 100)}%（当前 ${pct}%）`);
     };
     let idx = 1;
     // 依次到 ~205% → 400%（钳制）→ ~195% → ~38% → 25%（钳制）
@@ -206,21 +218,30 @@ async function main() {
         `缩放 ${Math.round(zoom * 100)}% 打点取色 HEX 与 1:1 一致（${hex}）`,
       );
     }
-    assert((await readZoomPct()) === 25, '滚轮到底钳制在 25%');
+        assert((await readZoomPct()) === 25, '滚轮到底钳制 25%');
+    zoom = (await readZoomPct()) / 100;
     await page.click('.zoom-ctrl button[aria-label="放大"]');
     zoom = clampZoom(zoom * ZOOM_STEP);
-    assert((await readZoomPct()) === Math.round(zoom * 100), `放大按钮步进（${Math.round(zoom * 100)}%）`);
+    assert(Math.abs((await readZoomPct()) - Math.round(zoom * 100)) <= 1, `放大按钮步进（${Math.round(zoom * 100)}%）`);
     await page.click('.zoom-ctrl button[aria-label="缩小"]');
     await page.click('.zoom-ctrl button[aria-label="缩小"]');
     zoom = clampZoom(clampZoom(zoom / ZOOM_STEP) / ZOOM_STEP);
-    assert((await readZoomPct()) === Math.round(zoom * 100), `缩小按钮步进并钳制（${Math.round(zoom * 100)}%）`);
+    assert(Math.abs((await readZoomPct()) - Math.round(zoom * 100)) <= 1, `缩小按钮步进并钳制（${Math.round(zoom * 100)}%）`);
     await page.click('.zoom-ctrl .zc-btn.fit');
-    zoom = 1;
-    assert((await readZoomPct()) === 100, '"适应"回到 100%（场景重新居中）');
+    // ZWORK-42 修订①：「适应」= A4 横版纸面进窗（内容 contain 适配），zoom 缺省 100%
+    const boxFit = await page.locator('.stage').boundingBox();
+    const MM_FIT = 72 / 25.4;
+    const fitPct = Math.round(
+      Math.min(boxFit.width / (297 * MM_FIT), boxFit.height / (210 * MM_FIT), 1) * 100,
+    );
+    zoom = fitPct / 100;
+    assert(Math.abs((await readZoomPct()) - fitPct) <= 1, `「适应」回到 ${fitPct}%（场景重新居中）`);
     console.log('[4/7] 缩放 25%~400% 取色与 1:1 一致、钳制与按钮步进 OK');
 
     // ===== 5. 平移换算不漂移（空格拖拽 + 选择模式空白拖拽） =====
-    const dx1 = 260;
+    // ZWORK-42 修订①：纸面 contain 适配（k≈0.45）后同样屏幕位移 = 更大场景位移，
+    // 平移量取 150×120——保证「原屏幕位置」落在产品图背景（#DDE3EA）而非纸面白
+    const dx1 = 150;
     const dy1 = 120;
     await page.keyboard.down('Space');
     await page.mouse.move(px, py);
@@ -255,12 +276,18 @@ async function main() {
     // ===== 6. 200% 缩放下拖卡：引线跟随无跳动 =====
     await page.click('.zoom-ctrl .zc-btn.fit');
     zoom = 1;
-    await wheelTo(-Math.round(Math.log(2) / WHEEL_ZOOM_K)); // → 200%
     idx += 1;
     await page.mouse.click(px, py);
     await page.waitForSelector('.anno-card', { timeout: 5000 });
     await page.waitForTimeout(300);
-    const head = await page.locator('.anno-card-head').boundingBox();
+    // ZWORK-34 打点即入列：卡在列位（200% 下可能在视口外）——以卡片标题栏为锚滚到 200%，
+    // 保证拖拽目标在视口内、拖拽起点落在标题栏上
+    let head = await page.locator('.anno-card-head').boundingBox();
+    await wheelTo(-Math.round(Math.log(2) / WHEEL_ZOOM_K), {
+      x: head.x + head.width / 2,
+      y: head.y + head.height / 2,
+    });
+    head = await page.locator('.anno-card-head').boundingBox();
     await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2);
     await page.mouse.down();
     await page.mouse.move(head.x + head.width / 2 - 180, head.y + head.height / 2 + 90, { steps: 8 });
@@ -286,7 +313,7 @@ async function main() {
     });
     assert(leaderPixels > 20, `200% 缩放下拖卡后引线跟随重算（引线像素 ${leaderPixels}）`);
     await page.screenshot({ path: join(outDir, 'selftest-viewport-zoom.png') });
-    await page.keyboard.press('Escape'); // 收起编辑 → 导出含徽标/引线
+    await page.keyboard.press('Escape'); // 退出编辑态（卡体不收起） → 导出含徽标/引线
     console.log('[6/7] 拖卡引线跟随无跳动 OK（截图 out/selftest-viewport-zoom.png）');
 
     // ===== 7. 平移+缩放后导出与视图同源（验收） =====
@@ -315,11 +342,11 @@ async function main() {
 
     const sizeA = pngSize(expA);
     const sizeB = pngSize(expB);
-    const expW = Math.round(sceneW * 2);
-    const expH = Math.round(sceneH * 2);
+    // ZWORK-42 修订①：导出尺寸一口径 = A4 横版纸面 × DPI/72（缺省 300 DPI = 3508×2480px），
+    // 倍率 seg（1x/2x/4x）退役——与缩放平移无关的「导出与视图同源」断言照旧
     assert(
-      sizeA.width === expW && sizeA.height === expH,
-      `导出分辨率恒为画布显示尺寸 × 倍率（${sizeA.width}×${sizeA.height}，期望 ${expW}×${expH}），与缩放平移无关`,
+      sizeA.width === 3508 && sizeA.height === 2480,
+      `导出分辨率恒为 A4 横版纸面 × DPI/72（${sizeA.width}×${sizeA.height}，期望 3508×2480 @300DPI），与缩放平移无关`,
     );
     assert(sizeA.width === sizeB.width && sizeA.height === sizeB.height, '平移缩放前后导出分辨率一致');
     const hashA = sha256(expA);

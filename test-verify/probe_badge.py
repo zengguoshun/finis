@@ -46,9 +46,7 @@ with sync_playwright() as pw:
             }""",
             [p["x"], p["y"]],
         )
-        preview = page.locator(".anno-card.preview").count()
-        pv_box = page.locator(".anno-card.preview").bounding_box() if preview else None
-        print(f"anchor#{a['index']} screen=({p['x']:.1f},{p['y']:.1f}) 徽标处命中={el} 预览卡数={preview} 预览卡box={pv_box}")
+        print(f"anchor#{a['index']} screen=({p['x']:.1f},{p['y']:.1f}) 徽标处命中={el}（ZWORK-36 预览卡已移除）")
         # 尝试环上各偏移点击
         z2 = page.evaluate("() => window.__CMF_TEST__.snapshot()")["view"]["zoom"]
         ring = (12 + 14 * z2) / 2

@@ -1,39 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildExportFilename,
-  exportSize,
   withExportExt,
 } from '../../src/core/exportBase';
 
-describe('exportSize（拍板②：导出分辨率 = 画布显示尺寸 × 倍率，裁剪超出部分）', () => {
-  const scene = { width: 1125, height: 844 };
-
-  it('1x 与画布显示尺寸一致', () => {
-    expect(exportSize(scene, 1)).toEqual({ width: 1125, height: 844 });
-  });
-
-  it('2x（默认）放大一倍', () => {
-    expect(exportSize(scene, 2)).toEqual({ width: 2250, height: 1688 });
-  });
-
-  it('4x 放大三倍于 1x', () => {
-    expect(exportSize(scene, 4)).toEqual({ width: 4500, height: 3376 });
-  });
-
-  it('小数场景尺寸取整', () => {
-    expect(exportSize({ width: 1125.5, height: 844.4 }, 2)).toEqual({
-      width: 2251,
-      height: 1689,
-    });
-  });
-
-  it('分辨率只取决于场景尺寸与倍率（不因卡片越界而扩展画布）', () => {
-    const a = exportSize(scene, 2);
-    const b = exportSize(scene, 2);
-    expect(a).toEqual(b);
-    expect(a.width).toBe(scene.width * 2);
-  });
-});
+// ZWORK-42 修订①：exportSize（画布显示尺寸×倍率）随倍率口径退役——纸面固定 A4 横后
+// 导出尺寸一口径为 A4 横版纸面 × DPI/72（断言见 tests/core/layoutCanvas.test.ts）。
 
 describe('buildExportFilename（三格式统一规则 ${basename}-Finis-${YYYYMMDD}.${format}）', () => {
   it('PNG：格式为 ${basename}-Finis-${YYYYMMDD}.png', () => {

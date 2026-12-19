@@ -12,7 +12,7 @@ import {
 import { buildAlignedLeader } from '../core/autoLayout';
 import { buildLeader, imageRectOf } from '../core/geometry';
 import type { PageFrame } from '../core/layoutCanvas';
-import { cardRect, collapsedBadgeRect, drawCard, drawCollapsedBadge } from './cardRenderer';
+import { cardRect, drawCard } from './cardRenderer';
 
 export interface RenderOpts {
   /** 输出倍率：屏幕 = devicePixelRatio × 视图缩放；导出 = 倍率（自适应）或 DPI/72（固定版式） */
@@ -32,14 +32,11 @@ function drawLeader(
   active: boolean,
   layoutMode?: LayoutMode,
 ): void {
-  const card = a.collapsed
-    ? collapsedBadgeRect(a)
-    : cardRect(a);
+  const card = cardRect(a);
   // 一键整理后引线走正交对齐折线（Phase 2 C「引线水平对齐」）；自由落位走拍板②折线
-  const points =
-    !a.collapsed && layoutMode
-      ? buildAlignedLeader(a.anchor, card)
-      : buildLeader(a.anchor, card).points;
+  const points = layoutMode
+    ? buildAlignedLeader(a.anchor, card)
+    : buildLeader(a.anchor, card).points;
   // 视觉规范 2.0：1px 近黑；选中 2.5px 强调色（白色垫底保浅色底可读）
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -78,6 +75,11 @@ function drawLockGlyph(ctx: CanvasRenderingContext2D, cx: number, cy: number): v
   ctx.stroke();
 }
 
+/** 锚点外环颜色（ZWORK-36 双环圆点）：外环按该标注 C 行颜色描边；未取色时中性灰环 */
+export function anchorRingColor(a: Annotation): string {
+  return /^#[0-9A-Fa-f]{6}$/.test(a.color.hex) ? a.color.hex : '#9AA1AC';
+}
+
 function drawAnchor(
   ctx: CanvasRenderingContext2D,
   a: Annotation,
@@ -92,18 +94,27 @@ function drawAnchor(
     ctx.arc(x, y, ANCHOR_HOVER_R, 0, Math.PI * 2);
     ctx.stroke();
   }
-  // 视觉规范 2.0：同心圆环＋实心点（8 行映射 #8）；编号圆徽移至卡片边缘
+  // ZWORK-36 双环圆点（参考图同款）：白底圆盘＋外环（C 行颜色描边）＋实心内点
   ctx.fillStyle = COLOR.white;
   ctx.beginPath();
   ctx.arc(x, y, ANCHOR_R, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = active ? COLOR.accent : COLOR.limeInk;
-  ctx.lineWidth = active ? 2 : ANCHOR_STROKE_W;
+  ctx.strokeStyle = anchorRingColor(a);
+  ctx.lineWidth = active ? 2.5 : ANCHOR_STROKE_W;
   ctx.stroke();
   ctx.fillStyle = COLOR.limeInk;
   ctx.beginPath();
   ctx.arc(x, y, ANCHOR_DOT_R, 0, Math.PI * 2);
   ctx.fill();
+
+  // 选中态：外侧强调色光圈（C 行颜色描边口径不变）
+  if (active && !a.anchorLocked) {
+    ctx.strokeStyle = COLOR.accent;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, ANCHOR_R + 4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   // 锚点锁定态（Phase 2 D）：外圈细环 + 小锁标（画布与导出同源）
   if (a.anchorLocked) {
@@ -160,11 +171,8 @@ export function renderScene(
 
   if (opts.include.cards) {
     for (const a of anns) {
-      if (a.collapsed) {
-        drawCollapsedBadge(ctx, a, { active: a.id === opts.activeId });
-      } else {
-        drawCard(ctx, a, { active: a.id === opts.activeId });
-      }
+      // ZWORK-36 去收起化：卡体常驻展开，恒走 drawCard（收起态徽标渲染随收起态退役）
+      drawCard(ctx, a, { active: a.id === opts.activeId });
     }
   }
 

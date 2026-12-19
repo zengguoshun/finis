@@ -17,7 +17,7 @@ import {
   SIGN_ROLES,
   type BookSummaryPage,
 } from '../../src/core/book';
-import { layoutSizePt } from '../../src/core/layoutCanvas';
+import { PAGE_PT } from '../../src/core/layoutCanvas';
 import type { Annotation, Scene, ViewDoc } from '../../src/types/annotation';
 
 /** 标注造数（与 multiView.test.ts 同口径） */
@@ -30,7 +30,6 @@ const ann = (over: Partial<Annotation> = {}): Annotation => ({
   process: '细砂咬花 VDI 18',
   note: '色差 ΔE≤1.0',
   cardPos: { x: 600, y: 200 },
-  collapsed: true,
   ...over,
 });
 
@@ -63,7 +62,7 @@ describe('BOOK_PAGE_PT（页面框 A4 横版 297×210）', () => {
   it('A4 横版 = 841.89×595.28pt（297×210mm），与版式画布口径同源', () => {
     expect(BOOK_PAGE_PT.w).toBeCloseTo(841.89, 1);
     expect(BOOK_PAGE_PT.h).toBeCloseTo(595.28, 1);
-    expect(BOOK_PAGE_PT).toEqual(layoutSizePt('a4', 'landscape'));
+    expect(BOOK_PAGE_PT).toEqual(PAGE_PT);
     // 横版：宽 > 高
     expect(BOOK_PAGE_PT.w).toBeGreaterThan(BOOK_PAGE_PT.h);
   });

@@ -23,7 +23,6 @@ const ann = (over: Partial<Annotation> = {}): Annotation => ({
   process: '喷砂阳极',
   note: '色差 ΔE≤1.0',
   cardPos: { x: 140, y: 60 },
-  collapsed: true,
   ...over,
 });
 

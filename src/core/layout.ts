@@ -1,5 +1,5 @@
 import type { LayoutMode, Pt, Rect, Size } from '../types/annotation';
-import { CARD_BADGE_SIZE, CARD_EDGE_MARGIN, CARD_GAP, CARD_H, CARD_OFFSET, CARD_W } from './constants';
+import { CARD_EDGE_MARGIN, CARD_GAP, CARD_H, CARD_OFFSET, CARD_W } from './constants';
 import { columnRects, NO_EXPAND, type Expand } from './autoLayout';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -59,23 +59,12 @@ export function placeCard(anchor: Pt, size: Size, bounds: Size, occupied: Rect[]
 }
 
 /**
- * 当前可见占位（P3 · TC-07）：展开态 = 卡体矩形；收起态 = 锚点处 ⌀28 编号徽标。
- * 顺延避让按可见态取占位：新建打点会自动收起编辑中的卡片，
- * 调用方对「即将收起」的卡片按徽标占位，不按展开卡体占位。
+ * 当前可见占位：ZWORK-36 去收起化后恒为卡体矩形
+ * （收起态 ⌀28 徽标占位口径随收起态退役；顺延避让按卡体占位）。
  */
-export function visibleFootprint(a: {
-  anchor: Pt;
-  cardPos: Pt;
-  collapsed: boolean;
-}): Rect {
-  return a.collapsed
-    ? {
-        x: a.anchor.x - CARD_BADGE_SIZE / 2,
-        y: a.anchor.y - CARD_BADGE_SIZE / 2,
-        w: CARD_BADGE_SIZE,
-        h: CARD_BADGE_SIZE,
-      }
-    : { x: a.cardPos.x, y: a.cardPos.y, w: CARD_W, h: CARD_H };
+export function visibleFootprint(a: { anchor: Pt; cardPos: Pt }): Rect {
+  void a.anchor;
+  return { x: a.cardPos.x, y: a.cardPos.y, w: CARD_W, h: CARD_H };
 }
 
 /** TC-07 垂直顺延：与占位 x 区间重叠且纵向过近时向下顺延至间距 ≥ CARD_GAP（不回移） */

@@ -115,7 +115,7 @@ async function main() {
     );
 
     // ===== 5. 框选取色：区域均值建新标；Alt 框选更新选中卡片 =====
-    await page.keyboard.press('Escape'); // 收起编辑
+    await page.keyboard.press('Escape'); // 退出编辑态（卡体不收起）
     await page.click('.toolbar >> text=框选');
     const c1 = await toScreen(600, 480); // 实时现算（视图随建标变化）
     const c2 = await toScreen(1000, 720);

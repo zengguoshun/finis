@@ -56,7 +56,6 @@ describe('引线终点 = 边缘编号圆徽中心（ZWORK-16 卡片 2.0 映射 #
     process: '',
     note: '',
     cardPos,
-    collapsed: false,
   });
 
   it('卡片在锚点右侧：圆徽压左边缘，引线终点与圆徽中心重合', () => {

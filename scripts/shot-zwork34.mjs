@@ -1,7 +1,7 @@
 /**
  * ZWORK-34 交付截图（贴卡用）：
  *  1. out/zwork34-card-newrow.png  —— 标注卡新行特写（P 行部件名称 + C 行可编辑色名「深海蓝」）
- *  2. out/zwork34-hover-preview.png —— 收起徽标 hover 预览卡落在列卡位
+ *  2. out/zwork34-cards-persistent.png —— 去收起化后卡体常驻（ZWORK-36）
  * 运行：node scripts/shot-zwork34.mjs
  */
 import { spawn } from 'node:child_process';
@@ -54,8 +54,8 @@ try {
   await page.waitForSelector('.anno-card:not(.preview)', { timeout: 5000 });
   await page.fill('.anno-card:not(.preview) input[placeholder="点击输入部件名称"]', '中框外壳');
   await page.fill('.anno-card:not(.preview) input[placeholder="未命名色"]', '深海蓝');
-  await page.fill('.anno-card .row:has-text("M:") input.field', '铝合金 ADC12');
-  await page.fill('.anno-card .row:has-text("F:") input.field', '喷砂阳极');
+  await page.fill('.anno-card .row:has-text("M") input.field', '铝合金 ADC12');
+  await page.fill('.anno-card .row:has-text("F") input.field', '喷砂阳极');
   await page.waitForTimeout(300);
   const cardBox = await page.locator('.anno-card:not(.preview)').boundingBox();
   await page.screenshot({
@@ -69,7 +69,7 @@ try {
   });
   console.log('ok 卡片新行特写：out/zwork34-card-newrow.png');
 
-  // 2. hover 预览：再打一点 → 一键整理 → 选择模式 hover 第一点收起徽标 → 预览卡落列卡位
+  // 2. ZWORK-36 去收起化：再打一点 → 一键整理 → 两张卡体常驻（无收起态 / 无预览卡）
   const p2 = await toScreen(1100, 300);
   await page.mouse.click(p2.x, p2.y);
   await page.waitForTimeout(250);
@@ -78,21 +78,17 @@ try {
   await page.click('button:has-text("选择")');
   const s = await snap();
   const first = s.annotations[0];
-  const badge = await sceneToScreen(first.anchor.x, first.anchor.y);
-  await page.mouse.move(badge.x, badge.y);
-  await page.waitForTimeout(400);
-  const previewBox = await page.locator('.anno-card.preview').boundingBox();
   const slot = await sceneToScreen(first.cardPos.x, first.cardPos.y);
   await page.screenshot({
-    path: join(outDir, 'zwork34-hover-preview.png'),
+    path: join(outDir, 'zwork34-cards-persistent.png'),
     clip: {
-      x: Math.max(0, Math.min(slot.x, previewBox.x) - 40),
-      y: Math.max(0, Math.min(slot.y, previewBox.y) - 40),
-      width: Math.abs(previewBox.x - slot.x) + previewBox.width + 360,
-      height: Math.abs(previewBox.y - slot.y) + previewBox.height + 120,
+      x: Math.max(0, slot.x - 40),
+      y: Math.max(0, slot.y - 40),
+      width: 720,
+      height: 380,
     },
   });
-  console.log('ok hover 预览截图：out/zwork34-hover-preview.png');
+  console.log('ok 卡体常驻截图：out/zwork34-cards-persistent.png');
 } finally {
   if (browser) await browser.close().catch(() => {});
   dev.kill();

@@ -16,17 +16,6 @@ export interface SceneSize {
   height: number;
 }
 
-/**
- * 导出分辨率 = 画布显示尺寸（场景尺寸）× 倍率（拍板②：不扩展画布、裁剪超出部分）。
- * PNG 栅格导出与 PDF 单页栅格化共用；SVG 为矢量，不走倍率。
- */
-export function exportSize(scene: SceneSize, scale: number): SceneSize {
-  return {
-    width: Math.round(scene.width * scale),
-    height: Math.round(scene.height * scale),
-  };
-}
-
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }

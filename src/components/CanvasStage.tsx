@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { useAppDispatch, useAppState } from '../state/store';
 import { renderScene } from '../render/sceneRenderer';
-import { cardRect, collapsedBadgeRect } from '../render/cardRenderer';
+import { cardRect } from '../render/cardRenderer';
 import { cardEdgeFacing, imageRectOf, sceneToImageLocal } from '../core/geometry';
 import { placeCardInColumn, visibleFootprint } from '../core/layout';
 import { rgbToHex } from '../core/color';
@@ -88,7 +88,7 @@ function imgLocal(p: Pt, scene: Scene): Pt {
 export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
   const state = useAppState();
   const dispatch = useAppDispatch();
-  const { scene, tool, editingId, previewId, importProgress, nextIndex, view, layout } = state;
+  const { scene, tool, editingId, importProgress, nextIndex, view } = state;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -115,13 +115,11 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
 
   viewRef.current = view;
 
-  // ===== 版式画布（Phase 4 D · ref-12）：固定版式 = 内容 contain 适配进版式页；自适应 = null（旧口径恒等） =====
+  // ===== 纸面（ZWORK-42 修订①）：全局固定 A4 横版纸面，内容 contain 适配进纸面
+  //（画布所见 = 导出成品；版式比例/方向切换退役后无版式条件） =====
   const frame: PageFrame | null = useMemo(
-    () =>
-      scene && layout.preset !== 'adaptive'
-        ? contentFrame({ width: scene.width, height: scene.height }, layout)
-        : null,
-    [layout.preset, layout.orientation, scene?.width, scene?.height],
+    () => (scene ? contentFrame({ width: scene.width, height: scene.height }) : null),
+    [scene?.width, scene?.height],
   );
   const frameRef = useRef<PageFrame | null>(frame);
   frameRef.current = frame;
@@ -220,19 +218,6 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
       view: fitViewport(frame?.page ?? { w: scene.width, h: scene.height }, size),
     });
   }, [scene, stageSize, dispatch]);
-
-  // ===== 版式切换（Phase 4 D）：比例/方向改变版式页尺寸，重新「适应窗口」（横竖平滑过渡） =====
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!scene || !container) return;
-    const size = { w: container.clientWidth, h: container.clientHeight };
-    if (size.w === 0 || size.h === 0) return;
-    dispatch({
-      type: 'SET_VIEW',
-      view: fitViewport(frame?.page ?? { w: scene.width, h: scene.height }, size),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout.preset, layout.orientation]);
 
   // ===== 画布扩展（ZWORK-34 applyExpand）后重新「适应窗口」 =====
   // 打点落列 / 一键整理列外推会按需扩展画布（整体平移）；同一张图尺寸变化时自动适应，
@@ -352,7 +337,7 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
     // 自上而下命中（后创建的卡片在上层）
     for (let i = scene.annotations.length - 1; i >= 0; i--) {
       const a = scene.annotations[i];
-      const r = a.collapsed ? collapsedBadgeRect(a) : cardRect(a);
+      const r = cardRect(a);
       if (pointInRect(p, r)) return a;
     }
     return null;
@@ -381,11 +366,8 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
       p,
       imageRectOf(scene),
       { w: scene.width, h: scene.height },
-      // P3（TC-07）：顺延避让按「当前可见卡体/徽标态」占位——新建打点会自动收起
-      // 编辑中的卡片，编辑中卡片即将收起，按徽标态占位，不按展开卡体占位
-      scene.annotations.map((a) =>
-        visibleFootprint({ ...a, collapsed: a.collapsed || a.id === editingId }),
-      ),
+      // ZWORK-36 去收起化：顺延避让恒按卡体占位（卡体常驻展开，无徽标态占位口径）
+      scene.annotations.map((a) => visibleFootprint(a)),
       scene.layoutMode ?? 'dual',
     );
     const annotation: Annotation = {
@@ -397,7 +379,6 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
       process: '',
       note: '',
       cardPos: { x: rect.x, y: rect.y },
-      collapsed: false,
     };
     dispatch({ type: 'CREATE_ANNOTATION', annotation, expand });
   };
@@ -472,12 +453,7 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
       setHoverId(a ? a.id : null);
     }
 
-    // 收起卡 hover 展开预览
-    const hoveredCard = hitCard(p);
-    const nextPreview = hoveredCard && hoveredCard.collapsed ? hoveredCard.id : null;
-    if (nextPreview !== previewId) {
-      dispatch({ type: 'SET_PREVIEW', id: nextPreview });
-    }
+    // ZWORK-36 去收起化：收起卡 hover 展开预览（SET_PREVIEW / previewId）随收起态退役
   };
 
   const onPointerLeave = () => {
@@ -529,10 +505,6 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
     }
     const card = hitCard(p);
     if (card) {
-      if (card.collapsed) {
-        dispatch({ type: 'START_EDIT', id: card.id });
-        return;
-      }
       dispatch({ type: 'SELECT', id: card.id });
       const headRect: Rect = {
         x: card.cardPos.x,
@@ -572,7 +544,7 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
       }
       createAt(p, rgb);
     } else {
-      // 点击画布空白：取消选择并收起编辑中的卡片
+      // 点击画布空白：取消选择并退出编辑态（ZWORK-36：卡体保持展开，不再收起）
       dispatch({ type: 'SELECT', id: null });
       if (editingId) dispatch({ type: 'FINISH_EDIT' });
       // 选择模式下空白处拖拽 = 平移画布（无限画布）
@@ -619,7 +591,7 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
   const onDoubleClick = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!scene) return;
     const card = hitCard(toScene(e));
-    if (card && !card.collapsed) {
+    if (card) {
       dispatch({ type: 'START_EDIT', id: card.id });
     }
   };
@@ -639,14 +611,9 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
     });
   };
 
-  // ===== 覆盖层（编辑卡 / 预览卡 / 放大镜）：与 canvas 同一换算，任意缩放不漂移 =====
+  // ===== 覆盖层（编辑卡 / 放大镜）：与 canvas 同一换算，任意缩放不漂移 =====
   const editingAnn = scene?.annotations.find((a) => a.id === editingId) ?? null;
-  const previewAnn =
-    previewId && previewId !== editingId
-      ? scene?.annotations.find((a) => a.id === previewId && a.collapsed) ?? null
-      : null;
   const editingScreen = editingAnn ? sceneToScreen(toPage(editingAnn.cardPos), view) : null;
-  const previewScreen = previewAnn ? sceneToScreen(toPage(previewAnn.cardPos), view) : null;
   // 锚点锁定状态胶囊（Phase 2 D）：选中锚点时展示，点击解锁/锁定
   const selectedAnn = scene?.annotations.find((a) => a.id === scene.selectedId) ?? null;
   const lockScreen = selectedAnn ? sceneToScreen(toPage(selectedAnn.anchor), view) : null;
@@ -730,17 +697,6 @@ export default function CanvasStage({ onImportFile, onAddViewFile }: Props) {
           x={editingScreen.x}
           y={editingScreen.y}
           scale={view.zoom * (frame?.k ?? 1)}
-          mode="edit"
-        />
-      )}
-
-      {scene && previewAnn && previewScreen && (
-        <AnnotationCard
-          annotation={previewAnn}
-          x={previewScreen.x}
-          y={previewScreen.y}
-          scale={view.zoom * (frame?.k ?? 1)}
-          mode="preview"
         />
       )}
 

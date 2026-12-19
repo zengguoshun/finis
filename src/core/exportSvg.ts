@@ -22,19 +22,13 @@ export const svgExporter: Exporter = {
   format: 'svg',
   async export(scene: Scene, opts: ExportOptions): Promise<ExportResult> {
     const imageHref = opts.include.image ? bitmapToDataUrl(scene) : null;
-    // 版式画布（Phase 4 D）：固定版式 SVG 输出版式页框（viewBox＝版式 pt，纸白底＋内容适配），
-    // 自适应 = 旧口径（viewBox＝场景，矢量与倍率无关）
-    const layout = opts.layout;
-    const fixed = layout != null && layout.preset !== 'adaptive';
+    // 纸面口径（ZWORK-42 修订① 一口径）：SVG 输出 A4 横版纸面框（viewBox＝纸面 pt，
+    // 纸白底＋内容适配），矢量可编辑、与 DPI 无关（DPI 只定画框像素尺寸）
     const sceneSize = { width: scene.width, height: scene.height };
-    const svg = buildSceneSvg(
-      scene,
-      opts.include,
-      imageHref,
-      fixed
-        ? { frame: contentFrame(sceneSize, layout), outSize: exportPixelSize(sceneSize, opts) }
-        : undefined,
-    );
+    const svg = buildSceneSvg(scene, opts.include, imageHref, {
+      frame: contentFrame(sceneSize),
+      outSize: exportPixelSize(opts.dpi),
+    });
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     return { blob, filename: buildExportFilename(opts.basename, 'svg') };
   },

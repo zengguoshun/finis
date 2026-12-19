@@ -70,73 +70,78 @@ export default function BookDialog() {
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="mh">规格书 · 多页贯通（A4 横版 297×210）</div>
-        <div className="mb">
-          <div className="book-meta">
-            <label>
-              <span>项目名</span>
-              <input
-                className="field"
-                value={meta.title}
-                onChange={(e) => set({ title: e.target.value })}
-              />
-            </label>
-            <label>
-              <span>编制单位</span>
-              <input
-                className="field"
-                value={meta.company}
-                onChange={(e) => set({ company: e.target.value })}
-              />
-            </label>
-            <label>
-              <span>编制人</span>
-              <input
-                className="field"
-                value={meta.author}
-                onChange={(e) => set({ author: e.target.value })}
-              />
-            </label>
-            <label>
-              <span>版本</span>
-              <input
-                className="field"
-                value={meta.version}
-                onChange={(e) => set({ version: e.target.value })}
-              />
-            </label>
-            <label>
-              <span>日期</span>
-              <input
-                className="field"
-                value={meta.date}
-                onChange={(e) => set({ date: e.target.value })}
-              />
-            </label>
+        {/* 近全屏两栏（拍板①）：预览区占主体（左），设置区收窄成右侧栏；不做最大化按钮 */}
+        <div className="mb book-body">
+          <div className="book-main">
+            <div className="book-chain">
+              {chain.map((label, i) => (
+                <span key={`${label}-${i}`} className="book-chain-item">
+                  {i > 0 && <em>→</em>}
+                  {label}
+                </span>
+              ))}
+            </div>
+            <div className="book-preview">
+              {previews.map((src, i) => (
+                <figure key={i} className="book-page">
+                  <img src={src} alt={chain[i]} />
+                  <figcaption>
+                    {String(i + 1).padStart(2, '0')} · {chain[i]}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
-          <div className="book-chain">
-            {chain.map((label, i) => (
-              <span key={`${label}-${i}`} className="book-chain-item">
-                {i > 0 && <em>→</em>}
-                {label}
-              </span>
-            ))}
-          </div>
-          <div className="book-preview">
-            {previews.map((src, i) => (
-              <figure key={i} className="book-page">
-                <img src={src} alt={chain[i]} />
-                <figcaption>
-                  {String(i + 1).padStart(2, '0')} · {chain[i]}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-          <div className="hint">
-            共 {book.pages.length} 页 · {book.stats.viewCount} 个视图 ·{' '}
-            {book.stats.annotationCount} 条标注（汇总表 {book.stats.rowCount} 行）·
-            导出 DPI {clampDpi(layout.dpi)}（右侧「版式」页签调整）· 日期缺省今天：
-            {formatBookDate()}
-          </div>
+          <aside className="book-side">
+            <div className="book-meta">
+              <label>
+                <span>项目名</span>
+                <input
+                  className="field"
+                  value={meta.title}
+                  onChange={(e) => set({ title: e.target.value })}
+                />
+              </label>
+              <label>
+                <span>编制单位</span>
+                <input
+                  className="field"
+                  value={meta.company}
+                  onChange={(e) => set({ company: e.target.value })}
+                />
+              </label>
+              <label>
+                <span>编制人</span>
+                <input
+                  className="field"
+                  value={meta.author}
+                  onChange={(e) => set({ author: e.target.value })}
+                />
+              </label>
+              <label>
+                <span>版本</span>
+                <input
+                  className="field"
+                  value={meta.version}
+                  onChange={(e) => set({ version: e.target.value })}
+                />
+              </label>
+              <label>
+                <span>日期</span>
+                <input
+                  className="field"
+                  value={meta.date}
+                  onChange={(e) => set({ date: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="hint">
+              共 {book.pages.length} 页 · {book.stats.viewCount} 个视图 ·{' '}
+              {book.stats.annotationCount} 条标注（汇总表 {book.stats.rowCount} 行）·
+              导出 DPI {clampDpi(layout.dpi)}（导出弹窗调整 DPI）· 日期缺省今天：
+              {formatBookDate()}
+            </div>
+          </aside>
         </div>
         <div className="mf">
           <button

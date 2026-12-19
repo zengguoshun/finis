@@ -366,7 +366,6 @@ export function buildClownAnnotations(
       material: '',
       process: '',
       note: '',
-      collapsed: false,
       anchorLocked: true,
     };
   });

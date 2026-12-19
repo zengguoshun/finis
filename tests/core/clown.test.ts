@@ -253,7 +253,7 @@ describe('buildClownAnnotations（每色块一锚点＋标注卡，锚点取块�
   it('锚点默认锁定、卡片默认展开（可解锁微调）', () => {
     for (const a of annotations) {
       expect(a.anchorLocked).toBe(true);
-      expect(a.collapsed).toBe(false);
+      expect('collapsed' in a).toBe(false);
     }
   });
 

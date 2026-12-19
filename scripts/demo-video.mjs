@@ -77,21 +77,21 @@ async function main() {
       await sleep(pause);
     };
 
-    // ===== 4. 打点＋填卡（2 个点收起，第 3 个保持编辑）=====
+    // ===== 4. 打点＋填卡（前 2 点退出编辑态，第 3 个保持编辑）=====
     await page.click('.toolbar >> text=打点');
     await sleep(600);
     await clickAt(950, 150);
-    await page.fill('.anno-card .row:has-text("M:") input.field', '铝合金 ADC12');
+    await page.fill('.anno-card .row:has-text("M") input.field', '铝合金 ADC12');
     await sleep(500);
-    await page.fill('.anno-card .row:has-text("F:") input.field', '阳极氧化 二次着色');
+    await page.fill('.anno-card .row:has-text("F") input.field', '阳极氧化 二次着色');
     await sleep(500);
-    await page.fill('.anno-card .row:has-text("N:") input.field', '色差 ΔE≤1.0');
+    await page.fill('.anno-card .row:has-text("N") input.field', '色差 ΔE≤1.0');
     await sleep(800);
     await page.click('.anno-card >> text=完成');
     await sleep(1000);
 
     await clickAt(650, 150);
-    await page.fill('.anno-card .row:has-text("M:") input.field', 'PC 透明件');
+    await page.fill('.anno-card .row:has-text("M") input.field', 'PC 透明件');
     await sleep(800);
     await page.click('.anno-card >> text=完成');
     await sleep(1000);

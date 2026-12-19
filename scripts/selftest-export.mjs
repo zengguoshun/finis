@@ -1,6 +1,6 @@
 /**
  * 开发自测（Phase 2 F 导出引擎）：npm run dev 走通
- * 导入产品图 → 打点 → 导出 PNG（2x）/ SVG（矢量、勾选过滤）/ PDF（单页）三格式成品
+ * 导入产品图 → 打点 → 导出 PNG（A4 横版纸面 × DPI/72）/ SVG（矢量、勾选过滤）/ PDF（单页 A4 横版）三格式成品
  * → 文件名规则统一 → Ctrl+Shift+Z 不误触发撤销（P3）。
  *
  * 运行：npm run selftest:export
@@ -97,7 +97,7 @@ async function main() {
     const hex = await page.inputValue('.anno-card .hex');
     assert(hex === '#6E7F93', `打点取色 HEX 正确（${hex}）`);
     // 卡片 2.0（ZWORK-16）：M 行前缀 "M:"（v1「材料」行文案已废）
-    await page.fill('.anno-card .row:has-text("M:") input.field', '铝合金 ADC12');
+    await page.fill('.anno-card .row:has-text("M") input.field', '铝合金 ADC12');
     // ZWORK-34 ①②：部件名称行 + 颜色名可编辑（新行与色名回归 → 导出 SVG 文本断言）
     await page.fill('.anno-card input[placeholder="点击输入部件名称"]', '中框外壳');
     await page.fill('.anno-card input[placeholder="未命名色"]', '深海蓝');
@@ -108,14 +108,14 @@ async function main() {
       '部件名称 / 颜色名写入标注（卡片 P 行 / C 行输入）',
     );
     assert(s3.annotations[0].hex === hex, '改色名不动 HEX（导出同步基准）');
-    // 导出范围 = 工作画布（ZWORK-34：打点落列后画布按需扩展，两侧列自然入图）
-    const expW = Math.round(s3.scene.width * 2);
-    const expH = Math.round(s3.scene.height * 2);
+    // 导出范围 = A4 横版纸面（ZWORK-42 修订①一口径：纸面 × DPI/72，缺省 300 DPI）
+    const expW = 3508;
+    const expH = 2480;
     console.log(
-      `[3/7] 打点 + 标注卡 OK（画布 ${Math.round(s3.scene.width)}×${Math.round(s3.scene.height)}，导出 2x ${expW}×${expH}）`,
+      `[3/7] 打点 + 标注卡 OK（画布 ${Math.round(s3.scene.width)}×${Math.round(s3.scene.height)}，导出 300DPI ${expW}×${expH}）`,
     );
 
-    // 4. 导出 PNG 2x（默认）
+    // 4. 导出 PNG（A4 横版纸面 × 300DPI/72）
     await page.click('.toolbar >> text=导出');
     await page.waitForSelector('.modal');
     await page.screenshot({ path: join(outDir, 'selftest-export-dialog.png') });
@@ -126,7 +126,7 @@ async function main() {
     assert(pngBuf.readUInt32BE(12) === 0x49484452, 'PNG 成品合法（含 IHDR）');
     assert(
       pngBuf.readUInt32BE(16) === expW && pngBuf.readUInt32BE(20) === expH,
-      `PNG 2x 分辨率 = 画布显示尺寸 × 2（${pngBuf.readUInt32BE(16)}×${pngBuf.readUInt32BE(20)}）`,
+      `PNG 分辨率 = A4 横版纸面 × 300DPI/72（${pngBuf.readUInt32BE(16)}×${pngBuf.readUInt32BE(20)}）`,
     );
     await page.waitForSelector('.toast');
     assert((await page.textContent('.toast')).includes('导出成功'), 'PNG 导出成功 toast');
@@ -146,17 +146,15 @@ async function main() {
     const svg = readFileSync(svgPath, 'utf8');
     assert(svg.includes('<svg'), 'SVG 成品可打开（<svg> 根元素）');
     assert(
-      svg.includes(
-        `width="${Math.round(s3.scene.width * 100) / 100}" height="${Math.round(s3.scene.height * 100) / 100}"`,
-      ),
-      'SVG 视口 = 画布所见尺寸（矢量，任意精度）',
+      svg.includes(`width="${expW}" height="${expH}"`),
+      'SVG 画框 = A4 横版纸面 × 300DPI/72（矢量 viewBox＝纸面 pt，任意精度）',
     );
     // 卡片 2.0（ZWORK-16）：卡头编号 #n 为 <text>（可选中/可编辑；v1「标注卡」卡头文案已废）
-    assert(/<text[^>]*>#1<\/text>/.test(svg), 'SVG 文本为 <text> 元素（可选中/可编辑）');
+    assert(/<text[^>]*>P01 ·<\/text>/.test(svg), 'SVG 文本为 <text> 元素（可选中/可编辑；标题编号段 P01 ·）');
     assert(svg.includes('铝合金 ADC12'), 'SVG 含标注卡字段文本（材料）');
-    assert(svg.includes('#6E7F93') && svg.includes('· sRGB HEX'), 'SVG 含色值与 sRGB HEX 文本');
+    assert(svg.includes('#6E7F93'), 'SVG 含 C 行 #HEX 数值段（ZWORK-36 色名＋HEX 同排）');
     // ZWORK-34 ①②：部件名称行（P: + 文本）与改后颜色名同步进导出
-    assert(/<text[^>]*>P:<\/text>/.test(svg) && svg.includes('中框外壳'), 'SVG 含部件名称行（P: ＋ 部件名称）');
+    assert(svg.includes('中框外壳'), 'SVG 含标题式部件名（ZWORK-36 「编号 · 部件名称」同步进导出）');
     assert(svg.includes('深海蓝'), 'SVG 含改后颜色名（改名导出同步、HEX 不动）');
     assert(svg.includes('<image'), 'SVG 内嵌产品图');
     assert(svg.includes('<path'), 'SVG 引线为矢量折线');
@@ -194,12 +192,12 @@ async function main() {
     const pdf = latin1(readFileSync(pdfPath));
     assert(pdf.startsWith('%PDF-1.4'), 'PDF 成品可打开（%PDF 头）');
     assert(/\/Count 1/.test(pdf), 'PDF 单页排版（/Count 1）');
-    const box = /\/MediaBox \[0 0 (\d+) (\d+)\]/.exec(pdf);
+    const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf);
     assert(
-      box && Number(box[1]) === expW && Number(box[2]) === expH,
-      `PDF 页面尺寸 = 导出像素 1:1pt（${box ? `${box[1]}×${box[2]}` : '缺失'}）`,
+      !!box && box[1] === '841.89' && box[2] === '595.28',
+      `PDF 页面 = 物理 A4 横版（${box ? `${box[1]}×${box[2]}` : '缺失'}pt = 297×210mm）`,
     );
-    console.log('[6/7] PDF 成品 OK：out/export-f.pdf（单页 ' + expW + '×' + expH + '）');
+    console.log('[6/7] PDF 成品 OK：out/export-f.pdf（单页 A4 横版 841.89×595.28pt）');
 
     // 7. P3 快捷键：Ctrl+Shift+Z 不触发撤销；Ctrl+Z 正常撤销
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());

@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { makeTestImage } from './make-test-image.mjs';
+import { frameOf } from './lib/live-screen.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'out');
@@ -78,14 +79,15 @@ async function main() {
       return b;
     };
     /** 自然像素 → 屏幕（实时：ZWORK-34 打点落列会扩画布＋自适应，静态视图值失效；
-     *  产品图矩形原点 + fitScale → 场景坐标，再 × zoom + pan） */
+     *  产品图矩形原点 + fitScale → 场景坐标，纸面适配框 → 纸面坐标，再 × zoom + pan） */
     const toScreenNow = async ([ix, iy]) => {
       const s = await snap();
       const b = await stageBox();
       const img = s.scene?.imageRect ?? { x: 0, y: 0 };
+      const f = frameOf(s);
       return {
-        x: b.x + (img.x + ix * s.fitScale) * s.view.zoom + s.view.pan.x,
-        y: b.y + (img.y + iy * s.fitScale) * s.view.zoom + s.view.pan.y,
+        x: b.x + ((img.x + ix * s.fitScale) * f.k + f.ox) * s.view.zoom + s.view.pan.x,
+        y: b.y + ((img.y + iy * s.fitScale) * f.k + f.oy) * s.view.zoom + s.view.pan.y,
       };
     };
 
@@ -107,7 +109,7 @@ async function main() {
       await page.fill('.anno-card:not(.preview) input[placeholder="未命名色"]', colorName);
       const hexAfter = await page.inputValue('.anno-card:not(.preview) .field.hex');
       assert(hexAfter === hex, `#${tag} 改色名「${colorName}」不动 HEX（${hex}）`);
-      await page.keyboard.press('Escape'); // 收起编辑卡（不留覆盖层遮挡下一次打点）
+      await page.keyboard.press('Escape'); // 退出编辑态（不留覆盖层遮挡下一次打点）
       await page.waitForTimeout(150);
       await page.mouse.move(6, 6);
       return {
@@ -129,7 +131,7 @@ async function main() {
       }
     }
     const ids = (await snap()).annotations.map((a) => a.id); // 创建顺序 = 编号 1..8
-    assert(ids.length === 8, `打点 x8 完成（每点已填 C/M/F/N，第 8 点已收卡）`);
+    assert(ids.length === 8, `打点 x8 完成（每点已填 C/M/F/N，第 8 点已退出编辑态）`);
     console.log('[3/9] 8 条标注就绪');
 
     // 4. 打开 CMF 规格汇总表：8 行与卡片一致
@@ -184,11 +186,12 @@ async function main() {
     const s5 = await snap();
     const b5 = await stageBox();
     const a5 = s5.annotations.find((a) => a.id === rowId5);
+    const f5 = frameOf(s5);
     assert(s5.selectedId === rowId5, `点行选中对应标注（ID 关联：${rowId5?.slice(0, 8)}…）`);
     assert(
       !!a5 &&
-        Math.abs(s5.view.pan.x - (b5.width / 2 - a5.anchor.x * s5.view.zoom)) <= 1.5 &&
-        Math.abs(s5.view.pan.y - (b5.height / 2 - a5.anchor.y * s5.view.zoom)) <= 1.5,
+        Math.abs(s5.view.pan.x - (b5.width / 2 - (a5.anchor.x * f5.k + f5.ox) * s5.view.zoom)) <= 1.5 &&
+        Math.abs(s5.view.pan.y - (b5.height / 2 - (a5.anchor.y * f5.k + f5.oy) * s5.view.zoom)) <= 1.5,
       `点行定位标注：锚点平移居中（pan ${s5.view.pan.x.toFixed(1)},${s5.view.pan.y.toFixed(1)}）`,
     );
     console.log('[6/9] 点行定位标注通过');
@@ -197,9 +200,10 @@ async function main() {
     // （定位视口内的可见锚点为目标，避开当前选中项，避免点到画布外）
     const s7 = await snap();
     const b7 = await stageBox();
+    const f7 = frameOf(s7);
     const target = s7.annotations.find((a) => {
-      const sx = b7.x + a.anchor.x * s7.view.zoom + s7.view.pan.x;
-      const sy = b7.y + a.anchor.y * s7.view.zoom + s7.view.pan.y;
+      const sx = b7.x + (a.anchor.x * f7.k + f7.ox) * s7.view.zoom + s7.view.pan.x;
+      const sy = b7.y + (a.anchor.y * f7.k + f7.oy) * s7.view.zoom + s7.view.pan.y;
       return (
         a.id !== s7.selectedId &&
         sx > b7.x + 24 &&
@@ -210,8 +214,8 @@ async function main() {
     });
     if (!target) throw new Error('自测失败：视口内无可见锚点可点选');
     const p7 = {
-      x: b7.x + target.anchor.x * s7.view.zoom + s7.view.pan.x,
-      y: b7.y + target.anchor.y * s7.view.zoom + s7.view.pan.y,
+      x: b7.x + (target.anchor.x * f7.k + f7.ox) * s7.view.zoom + s7.view.pan.x,
+      y: b7.y + (target.anchor.y * f7.k + f7.oy) * s7.view.zoom + s7.view.pan.y,
     };
     await page.mouse.click(p7.x, p7.y);
     await page.waitForTimeout(250);
@@ -238,8 +242,13 @@ async function main() {
     await page.waitForSelector('.toast', { timeout: 5000 });
     const toast = (await page.textContent('.toast')) ?? '';
     assert(toast.includes('已收回数据库') && toast.includes('保留'), `收回数据库提示（${toast.trim()}）`);
+    // ZWORK-42：颜色库浮层化（右停靠下线）——读色卡库计数前先开浮层，读完收起不挡画布
+    await page.click('.toolbar .btn:has-text("颜色库")');
+    await page.waitForSelector('.fpanel .cl-panel', { timeout: 5000 });
     const clCount = (await page.textContent('.cl-count')) ?? '';
     assert(clCount.includes('用户 1 色'), `收回数据库入库色卡库（${clCount.trim()}）`);
+    await page.click('.toolbar .btn:has-text("颜色库")');
+    await page.waitForSelector('.fpanel', { state: 'detached', timeout: 5000 });
     assert((await page.locator('.sm-row').count()) === 7, '收回数据库：入库不删行');
     await page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
 
@@ -251,10 +260,11 @@ async function main() {
     const s8 = await snap();
     const b8 = await stageBox();
     const a8 = s8.annotations.find((a) => a.id === rowId0);
+    const f8 = frameOf(s8);
     assert(
       !!a8 &&
-        Math.abs(s8.view.pan.x - (b8.width / 2 - a8.anchor.x * s8.view.zoom)) <= 1.5 &&
-        Math.abs(s8.view.pan.y - (b8.height / 2 - a8.anchor.y * s8.view.zoom)) <= 1.5,
+        Math.abs(s8.view.pan.x - (b8.width / 2 - (a8.anchor.x * f8.k + f8.ox) * s8.view.zoom)) <= 1.5 &&
+        Math.abs(s8.view.pan.y - (b8.height / 2 - (a8.anchor.y * f8.k + f8.oy) * s8.view.zoom)) <= 1.5,
       '快速定位标签：锚点平移居中',
     );
     console.log('[8/9] 右键菜单三项通过');

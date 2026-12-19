@@ -4,7 +4,8 @@ import CanvasStage from './components/CanvasStage';
 import ExportDialog from './components/ExportDialog';
 import BookDialog from './components/BookDialog';
 import Toast from './components/Toast';
-import RightDock from './components/RightDock';
+import FloatingPanel from './components/FloatingPanel';
+import ColorLibraryPanel from './components/ColorLibraryPanel';
 import SummaryTablePanel from './components/SummaryTablePanel';
 import { useAppDispatch, useAppState } from './state/store';
 import { loadImageFile, validateFile } from './utils/file';
@@ -212,7 +213,6 @@ export default function App() {
             }
           : null,
         selectedId: state.scene?.selectedId ?? null,
-        previewId: state.previewId,
         editingId: state.editingId,
         view: { zoom: state.view.zoom, pan: { ...state.view.pan } },
         // 多视图（Phase 4 B）：当前视图标记 / 全局下一编号 / 各视图编号分布
@@ -290,17 +290,24 @@ export default function App() {
           else dispatch({ type: 'SHOW_TOAST', kind: 'err', text: '请先导入产品图' });
         }}
       />
-      {/* 工作区：画布舞台 ＋ CMF 规格汇总表（Phase 4 A，可开合）＋ 右侧停靠面板组（毛桃基准
-          「左画布＋右面板组」，Phase 4 D 页签框架：数据库 / 版式；面板不覆盖画布：
-          右列卡片/锁标不被遮挡（Phase 3 集成裁决）） */}
+      {/* 工作区：画布舞台 ＋ CMF 规格汇总表（Phase 4 A，可开合；拍板④保留右停靠）。
+          右停靠面板组已下线（ZWORK-42）：颜色库浮层化（工具栏开关，缺省贴右上、可拖动、
+          单浮层互斥），画布全宽；浮层挂 .app 根（fixed 定位不受 .stage overflow 裁剪） */}
       <div className="work">
         <CanvasStage
           onImportFile={handleFile}
           onAddViewFile={handleAddViewFile}
         />
         {state.scene && state.summaryOpen && <SummaryTablePanel />}
-        {state.scene && <RightDock />}
       </div>
+      {state.scene && state.floatPanel === 'colorLib' && (
+        <FloatingPanel
+          title="颜色库"
+          onClose={() => dispatch({ type: 'CLOSE_FLOAT_PANEL' })}
+        >
+          <ColorLibraryPanel embedded />
+        </FloatingPanel>
+      )}
       {state.exportOpen && <ExportDialog />}
       {state.bookOpen && <BookDialog />}
       <Toast />

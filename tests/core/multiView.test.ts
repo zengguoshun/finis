@@ -19,7 +19,6 @@ const ann = (over: Partial<Annotation> = {}): Annotation => ({
   process: '细砂咬花 VDI 18',
   note: '色差 ΔE≤1.0',
   cardPos: { x: 600, y: 200 },
-  collapsed: true,
   ...over,
 });
 

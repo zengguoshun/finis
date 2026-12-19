@@ -73,7 +73,7 @@ async function main() {
     await page.waitForSelector('.anno-card', { timeout: 10000 });
     const hex = await page.inputValue('.anno-card .hex');
     assert(hex === '#6E7F93', `自动取色 HEX 正确（${hex}）`);
-    await page.fill('.anno-card .row:has-text("M:") input.field', '铝合金 ADC12');
+    await page.fill('.anno-card .row:has-text("M") input.field', '铝合金 ADC12');
     await page.waitForTimeout(150);
     await page.screenshot({ path: join(outDir, 'smoke-online-2-card.png') });
     console.log('[3/5] 打点 + 取色 + 标注卡 OK');
@@ -85,7 +85,7 @@ async function main() {
     assert((await page.locator('.anno-card').count()) > 0, '一键整理后标注卡仍在');
     console.log('[4/5] 一键整理 OK');
 
-    // 4. 导出 PNG（默认 2x），校验文件名含 -Finis-
+    // 4. 导出 PNG（ZWORK-42 修订①：A4 横版纸面 × 300DPI/72），校验文件名含 -Finis-
     await page.click('.toolbar >> text=导出');
     await page.waitForSelector('.modal');
     await page.screenshot({ path: join(outDir, 'smoke-online-4-export-dialog.png') });

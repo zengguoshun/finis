@@ -1,6 +1,6 @@
 /**
  * 开发自测（开发口径）：npm run dev 走通
- * 导入 JPG/PNG → 打点取色（HEX 正确）→ 标注卡（自动聚焦材料）→ 折线引线 → 导出 2x PNG 成品。
+ * 导入 JPG/PNG → 打点取色（HEX 正确）→ 标注卡（自动聚焦材料）→ 折线引线 → 导出 PNG 成品（A4 横版纸面 × 300DPI/72）。
  *
  * 运行：npm run selftest
  * 产物：out/selftest-*.png（应用截图）、out/export-2x.png（导出成品）
@@ -91,11 +91,9 @@ async function main() {
     // C 行：[色名段] · sRGB HEX [值]（视觉规范 2.0 · ZWORK-16；HEX 值在输入框，上一条已断言）
     // ZWORK-34 ②：色名由文本段改为可编辑 input（placeholder「未命名色」），
     // 断言从「textContent 含未命名色」改为「色名输入框占位符 = 未命名色」，语义不变
-    const cseg = await page.textContent('.anno-card .cseg');
-    assert(
-      cseg.includes('sRGB HEX'),
-      `C 行「色名 · sRGB HEX · 值」并列（${cseg.trim().replace(/\s+/g, ' ')}）`,
-    );
+    // ZWORK-36 参考图版式：C 行色名 ＋ #HEX 同排（色名 input placeholder「未命名色」，HEX 输入同排）
+    const csegInputs = await page.locator('.anno-card .cseg input').count();
+    assert(csegInputs === 2, 'C 行「色名 ＋ #HEX」同排（cseg 内色名 / HEX 两个输入）');
     const cNamePlaceholder = await page
       .locator('.anno-card .cseg input.field.plain')
       .getAttribute('placeholder');
@@ -112,7 +110,7 @@ async function main() {
     assert(focused.includes('field'), `标注卡自动聚焦「材料」输入框（activeElement=${focused}）`);
 
     const numText = await page.textContent('.anno-card .num');
-    assert(numText.includes('#'), `标注卡弹出（拖拽条编号 ${numText.trim()}）`);
+    assert(numText.includes('P'), `标注卡弹出（标题编号段 ${numText.trim()}）`);
 
     const canvasOk = await page.evaluate(() => {
       const c = document.querySelector('.stage-canvas');
@@ -153,12 +151,16 @@ async function main() {
     await page.mouse.move(hoverB.x - 320, hoverB.y + 200);
     await page.screenshot({ path: join(outDir, 'selftest-drag.png') });
 
-    // 5. 导出 2x PNG
+    // 5. 导出 PNG（ZWORK-42 修订① 一口径：A4 横版纸面 × DPI/72，缺省 300 DPI）
     await page.click('.toolbar >> text=导出');
     await page.waitForSelector('.modal');
-    // ZWORK-26 顺手修复：ZWORK-25 版式行插入后倍率 seg 位于第 3 行（第 2 行为版式 hint）
-    const scaleOn = await page.textContent('.modal .mb .row:nth-child(3) .seg .s.on');
-    assert(scaleOn.trim() === '2x', '导出弹窗默认倍率 2x');
+    // ZWORK-42 修订①：DPI 控件移入导出弹窗（占原「倍率」区），倍率 seg（1x/2x/4x）退役
+    const dpiOn = await page.inputValue('.modal .exp-num');
+    assert(dpiOn === '300', `导出弹窗 DPI 默认 300（实际 ${dpiOn}）`);
+    assert(
+      (await page.textContent('.modal .exp-dpi-value')).includes('300 DPI'),
+      '导出弹窗 DPI 数值显示（300 DPI）',
+    );
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 15000 }),
       page.click('.modal .mf .btn.primary'),
@@ -166,14 +168,10 @@ async function main() {
     const exportPath = join(outDir, 'export-2x.png');
     await download.saveAs(exportPath);
     const size = pngSize(exportPath);
-    // ZWORK-34：导出范围 = 画布（scene.width/height），建标落列后画布已按需扩展、内容整体平移——
-    // 期望值取快照现算，不再用导入时静态 sceneW/sceneH
-    const sExp = await snap();
-    const expW = Math.round(sExp.scene.width * 2);
-    const expH = Math.round(sExp.scene.height * 2);
+    // ZWORK-42 修订①：导出尺寸一口径 = A4 横版纸面 × DPI/72（300 DPI = 3508×2480px）
     assert(
-      size.width === expW && size.height === expH,
-      `导出 2x PNG 分辨率 = 画布显示尺寸 × 2（${size.width}×${size.height}，期望 ${expW}×${expH}）`,
+      size.width === 3508 && size.height === 2480,
+      `导出 PNG 分辨率 = A4 横版纸面 × 300DPI/72（${size.width}×${size.height}，期望 3508×2480）`,
     );
     await page.waitForSelector('.toast');
     const toast = await page.textContent('.toast');
@@ -181,11 +179,11 @@ async function main() {
     await page.screenshot({ path: join(outDir, 'selftest-export.png') });
     console.log(`[5/6] 导出成品 OK：out/export-2x.png（${size.width}×${size.height}）`);
 
-    // 6. 快捷键抽样：Esc 逐级退出（卡片编辑收起 → 退出打点模式）
+    // 6. 快捷键抽样：Esc 逐级退出（退出卡片编辑态、卡体不收起 → 退出打点模式）
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     const toolAfter = await page.textContent('.toolbar .btn.on');
-    assert(toolAfter.includes('选择'), 'Esc 逐级退出：收起卡片编辑 → 退出打点模式');
+    assert(toolAfter.includes('选择'), 'Esc 逐级退出：退出卡片编辑态（卡体保持展开） → 退出打点模式');
     console.log('[6/6] 快捷键 Esc OK');
 
     console.log('\n自测全部通过 ✅');

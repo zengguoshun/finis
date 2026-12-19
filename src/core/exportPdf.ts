@@ -5,7 +5,7 @@ import {
   type Exporter,
   type ExportResult,
 } from './exportBase';
-import { layoutSizePt } from './layoutCanvas';
+import { PAGE_PT } from './layoutCanvas';
 
 /**
  * PDF 排版导出引擎（单页旧口径 ＋ 多页贯通，Phase 4 C · ZWORK-24）：
@@ -195,13 +195,8 @@ export const pdfExporter: Exporter = {
   async export(scene: Scene, opts: ExportOptions): Promise<ExportResult> {
     const canvas = renderSceneToCanvas(scene, opts);
     const img = await canvasToPdfImage(canvas);
-    // 版式画布（Phase 4 D）：固定版式 PDF 页面 = 版式物理尺寸（打印即真实纸张）；
-    // 自适应 = 旧口径（像素 1:1pt）
-    const pagePt =
-      opts.layout && opts.layout.preset !== 'adaptive'
-        ? layoutSizePt(opts.layout.preset, opts.layout.orientation)
-        : undefined;
-    const pdf = buildPdfImageDoc(pagePt ? { ...img, pagePt } : img);
+    // 纸面口径（ZWORK-42 修订① 一口径）：PDF 页面 = A4 横版物理尺寸（打印即真实纸张）
+    const pdf = buildPdfImageDoc({ ...img, pagePt: PAGE_PT });
     const blob = new Blob([pdf], { type: 'application/pdf' });
     return { blob, filename: buildExportFilename(opts.basename, 'pdf') };
   },
