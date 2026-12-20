@@ -85,22 +85,25 @@ async function main() {
     await page.mouse.click(pt.x, pt.y);
     await page.waitForSelector('.anno-card', { timeout: 5000 });
 
-    const hex = await page.inputValue('.anno-card .hex');
+    const hex = (await snap()).annotations[0].hex;
     assert(hex === '#6E7F93', `打点取色 HEX 正确（${hex} = #6E7F93，3×3 均色）`);
 
-    // C 行：[色名段] · sRGB HEX [值]（视觉规范 2.0 · ZWORK-16；HEX 值在输入框，上一条已断言）
-    // ZWORK-34 ②：色名由文本段改为可编辑 input（placeholder「未命名色」），
-    // 断言从「textContent 含未命名色」改为「色名输入框占位符 = 未命名色」，语义不变
-    // ZWORK-36 参考图版式：C 行色名 ＋ #HEX 同排（色名 input placeholder「未命名色」，HEX 输入同排）
+    // C 行 ZWORK-46 口径：「色名（前置）＋ 色号」两格（色名为主键入口）；
+    // HEX 降为悬停/详情参考（卡面不再内嵌数值段），断言从 HEX 输入改为两格结构
+    // ZWORK-34 ②：色名为可编辑 input（placeholder「未命名色」）语义不变
     const csegInputs = await page.locator('.anno-card .cseg input').count();
-    assert(csegInputs === 2, 'C 行「色名 ＋ #HEX」同排（cseg 内色名 / HEX 两个输入）');
+    assert(csegInputs === 2, 'C 行「色名（前置）＋ 色号」两格（cseg 内色名 / 色号两个输入）');
     const cNamePlaceholder = await page
-      .locator('.anno-card .cseg input.field.plain')
+      .locator('.anno-card .cseg input.field.cname')
       .getAttribute('placeholder');
     assert(
       cNamePlaceholder === '未命名色',
-      `C 行色名为可编辑输入框（placeholder「${cNamePlaceholder}」）`,
+      `C 行色名为可编辑输入框（placeholder「${cNamePlaceholder}」，前置主键）`,
     );
+    const cCodePlaceholder = await page
+      .locator('.anno-card .cseg input.field.ccode')
+      .getAttribute('placeholder');
+    assert(cCodePlaceholder === '色号', `C 行色号格可输入可下拉（placeholder「${cCodePlaceholder}」）`);
 
     await page.waitForTimeout(300);
     const focused = await page.evaluate(() => {

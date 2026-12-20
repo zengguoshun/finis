@@ -96,7 +96,8 @@ async function main() {
       const p = await toScreenNow(nat);
       await page.mouse.click(p.x, p.y);
       await page.waitForTimeout(250);
-      const hex = await page.inputValue('.anno-card:not(.preview) .field.hex');
+      // ZWORK-46：HEX 走快照（卡面不再内嵌 HEX 输入格）
+      const hex = (await snap()).annotations.at(-1).hex;
       await page.keyboard.type(`材料 ${tag}`);
       await page.keyboard.press('Tab');
       await page.keyboard.type(`工艺 ${tag}`);
@@ -107,7 +108,7 @@ async function main() {
       const colorName = tag === '1' ? '深海蓝' : `色名 ${tag}`;
       await page.fill('.anno-card:not(.preview) input[placeholder="点击输入部件名称"]', partName);
       await page.fill('.anno-card:not(.preview) input[placeholder="未命名色"]', colorName);
-      const hexAfter = await page.inputValue('.anno-card:not(.preview) .field.hex');
+      const hexAfter = (await snap()).annotations.at(-1).hex;
       assert(hexAfter === hex, `#${tag} 改色名「${colorName}」不动 HEX（${hex}）`);
       await page.keyboard.press('Escape'); // 退出编辑态（不留覆盖层遮挡下一次打点）
       await page.waitForTimeout(150);

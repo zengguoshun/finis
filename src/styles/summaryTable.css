@@ -277,6 +277,18 @@
   width: 14px;
   height: 14px;
 }
+.sm-props .crow .sg-wrap:nth-child(2) {
+  /* C 行两格（ZWORK-46）：色名（前置）＋ 色号 */
+  flex: 1 1 52%;
+}
+.sm-props .crow .sg-wrap:nth-child(3) {
+  flex: 1 1 40%;
+}
+.sm-props .field.ccode {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.3px;
+}
 .sm-props .field {
   flex: 1;
   min-width: 0;

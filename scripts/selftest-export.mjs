@@ -94,7 +94,7 @@ async function main() {
     const p3 = await toScreen(800, 600);
     await page.mouse.click(p3.x, p3.y);
     await page.waitForSelector('.anno-card', { timeout: 5000 });
-    const hex = await page.inputValue('.anno-card .hex');
+    const hex = (await snap()).annotations[0].hex;
     assert(hex === '#6E7F93', `打点取色 HEX 正确（${hex}）`);
     // 卡片 2.0（ZWORK-16）：M 行前缀 "M:"（v1「材料」行文案已废）
     await page.fill('.anno-card .row:has-text("M") input.field', '铝合金 ADC12');
@@ -152,7 +152,9 @@ async function main() {
     // 卡片 2.0（ZWORK-16）：卡头编号 #n 为 <text>（可选中/可编辑；v1「标注卡」卡头文案已废）
     assert(/<text[^>]*>P01 ·<\/text>/.test(svg), 'SVG 文本为 <text> 元素（可选中/可编辑；标题编号段 P01 ·）');
     assert(svg.includes('铝合金 ADC12'), 'SVG 含标注卡字段文本（材料）');
-    assert(svg.includes('#6E7F93'), 'SVG 含 C 行 #HEX 数值段（ZWORK-36 色名＋HEX 同排）');
+    // ZWORK-46：C 行「色名 · 色号」口径，HEX 降为参考位（卡面不内嵌数值段、色点不变）
+    assert(!/<text[^>]*>#6E7F93/.test(svg), 'SVG 卡面不内嵌 HEX 数值段（HEX 降为悬停/详情参考）');
+    assert(svg.includes('fill="#6E7F93"'), 'SVG 右上角色点取当前色（ZWORK-46 展示态不变）');
     // ZWORK-34 ①②：部件名称行（P: + 文本）与改后颜色名同步进导出
     assert(svg.includes('中框外壳'), 'SVG 含标题式部件名（ZWORK-36 「编号 · 部件名称」同步进导出）');
     assert(svg.includes('深海蓝'), 'SVG 含改后颜色名（改名导出同步、HEX 不动）');

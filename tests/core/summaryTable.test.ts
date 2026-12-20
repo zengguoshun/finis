@@ -48,7 +48,7 @@ describe('buildSummaryRows（标注 → 汇总表行，字段与标注卡 C/M/F/
       const a = ann8().find((x) => x.id === r.id)!;
       expect(r.index).toBe(a.index);
       expect(r.partName).toBe(a.partName);
-      // C：颜色列 = HEX ＋ 色名段（与卡片 C 行 colorLabelText 同口径）
+      // C：颜色列 = HEX ＋「色名 · 色号」段（与卡片 C 行 colorLabelText 同口径，ZWORK-46）
       expect(r.colorHex).toBe(a.color.hex);
       expect(r.colorLabel).toBe(colorLabelText(a));
       // M / F / N
@@ -68,11 +68,11 @@ describe('buildSummaryRows（标注 → 汇总表行，字段与标注卡 C/M/F/
     expect(rows.map((r) => r.index)).toEqual([1, 2, 3]);
   });
 
-  it('颜色列色名段：荐色回填「色号 · 色名」，未荐色占位「未命名色」', () => {
+  it('颜色列色名段：「色名 · 色号」并列（ZWORK-46 色名前置口径），未命名占位「未命名色」', () => {
     const named = buildSummaryRows([
       ann({ id: 'x', colorCode: 'cool-gray-20', colorName: '冷灰色 20' }),
     ]);
-    expect(named[0].colorLabel).toBe('cool-gray-20 · 冷灰色 20');
+    expect(named[0].colorLabel).toBe('冷灰色 20 · cool-gray-20');
     const bare = buildSummaryRows([ann({ id: 'y' })]);
     expect(bare[0].colorLabel).toBe('未命名色');
   });
@@ -184,17 +184,17 @@ describe('ID 关联同步（点行定位标注 / 点标注高亮行）', () => {
 });
 
 describe('ZWORK-34 ② 颜色名可编辑（改色名不动 HEX / 荐色色号，导出与汇总表同口径）', () => {
-  it('改色名 → colorLabel = 色号 · 新色名；HEX 与 colorCode 不动（溯源保留）', () => {
+  it('改色名 → colorLabel = 新色名 · 色号（ZWORK-46 色名前置）；HEX 与 colorCode 不动（溯源保留）', () => {
     const a = ann({ id: 'x', index: 1, colorCode: 'cool-gray-20', colorName: '冷灰色 20' });
     const [r0] = buildSummaryRows([a]);
-    expect(r0.colorLabel).toBe('cool-gray-20 · 冷灰色 20');
+    expect(r0.colorLabel).toBe('冷灰色 20 · cool-gray-20');
 
     // 仅改色名（与 AnnotationCard onChange 同口径）
     const renamed = { ...a, colorName: '深海蓝' };
     const [r1] = buildSummaryRows([renamed]);
-    expect(r1.colorLabel).toBe('cool-gray-20 · 深海蓝');
+    expect(r1.colorLabel).toBe('深海蓝 · cool-gray-20');
     expect(r1.colorHex).toBe(a.color.hex);
-    expect(colorLabelText(renamed)).toBe('cool-gray-20 · 深海蓝');
+    expect(colorLabelText(renamed)).toBe('深海蓝 · cool-gray-20');
 
     // 清空色名（空串 → undefined）：只余色号
     expect(colorLabelText({ ...a, colorName: undefined })).toBe('cool-gray-20');

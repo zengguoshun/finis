@@ -292,7 +292,7 @@ async function main() {
     const titles = (svg.match(/<text[^>]*>P\d+ ·<\/text>/g) || []).length;
     assert(titles === 6, `导出 SVG 含 6 张卡体（标题式部件名「P0N ·」×${titles}）`);
     const crows = (svg.match(/<text[^>]*>C<\/text>/g) || []).length;
-    assert(crows === 6, `导出 SVG 含 C 行 ×${crows}（色名＋#HEX 同排随卡导出）`);
+    assert(crows === 6, `导出 SVG 含 C 行 ×${crows}（「色名 · 色号」段随卡导出，ZWORK-46 口径）`);
     assert((svg.match(/未命名部件/g) || []).length === 6, '部件名占位文案随卡导出（旧数据缺省兼容）');
     assert((svg.match(/stroke="#[0-9A-F]{6}" stroke-width="1.5"/g) || []).length === 6, '锚点外环按 C 行颜色描边（双环圆点随导出）');
     console.log('[7/7] 导出 SVG OK：6 张卡体文本断言（含锚点双环）');

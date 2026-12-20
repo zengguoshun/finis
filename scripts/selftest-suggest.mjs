@@ -105,7 +105,7 @@ async function main() {
     // 5. 点第一条建议色：吸附应用到标注（HEX 输入框同步），toast 确认
     await page.click('.cl-match');
     await page.waitForSelector('.toast', { timeout: 5000 });
-    const appliedHex = await page.inputValue('.anno-card input.field.hex');
+    const appliedHex = (await page.evaluate(() => window.__CMF_TEST__.snapshot())).annotations.at(-1).hex;
     assert(appliedHex.trim() === hexes[0].trim(), `建议色吸附应用（标注 HEX = ${appliedHex.trim()}）`);
     await page.waitForSelector('.toast', { state: 'detached', timeout: 8000 });
     console.log('[5/7] 建议色应用成功，C 行取色与色卡一致');

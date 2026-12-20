@@ -164,11 +164,11 @@ async function main() {
       '导入即「适应窗口」100%（本用例以此为缩放基准）',
     );
 
-    /** 点击打点 → 读 HEX → Esc 退出编辑态 → Delete 删除，回到干净状态 */
+    /** 点击打点 → 读 HEX（ZWORK-46：HEX 走快照，卡面不内嵌数值段） → Esc 退出编辑态 → Delete 删除，回到干净状态 */
     const clickAndReadHex = async (x, y, expectIndex) => {
       await page.mouse.click(x, y);
-      await page.waitForSelector('.anno-card .hex', { timeout: 5000 });
-      const hex = await page.inputValue('.anno-card .hex');
+      await page.waitForSelector('.anno-card', { timeout: 5000 });
+      const hex = (await page.evaluate(() => window.__CMF_TEST__.snapshot())).annotations.at(-1).hex;
       const num = await page.textContent('.anno-card-head .num');
       // ZWORK-36 参考图版式：标题编号段为「P0N ·」（与 selftest.mjs 口径一致）
       assert(num.trim() === `P${String(expectIndex).padStart(2, '0')} ·`, `打点生成第 ${expectIndex} 条标注（标题编号 ${num.trim()}）`);

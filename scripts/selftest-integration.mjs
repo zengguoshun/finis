@@ -190,8 +190,8 @@ async function main() {
     // 落点口径同 selftest:tidy（避开已弹卡片覆盖区；P1 在 #6E7F93 色块内）
     const p1 = await toScreen(650, 480);
     await page.mouse.click(p1.x, p1.y);
-    await page.waitForSelector('.anno-card .hex', { timeout: 5000 });
-    assert((await page.inputValue('.anno-card .hex')) === '#6E7F93', '打点取色 HEX 正确（#6E7F93）');
+    await page.waitForSelector('.anno-card', { timeout: 5000 });
+    assert((await snapNow()).annotations[0].hex === '#6E7F93', '打点取色 HEX 正确（#6E7F93）');
     for (const [nx, ny] of [
       [950, 1050],
       [950, 150],
@@ -347,7 +347,13 @@ async function main() {
     assert(svg.includes('<svg'), 'SVG 成品可打开（<svg> 根元素）');
     assert(/<text[^>]*>P\d+ ·<\/text>/.test(svg), 'SVG 文本为 <text> 元素（标题编号段 P0N 可选中/可编辑）');
     assert(svg.includes('铝合金 ADC12') && svg.includes('阳极氧化 二次着色'), 'SVG 含 C/M/F/N 字段文本');
-    assert(svg.includes(matchHex) && svg.includes(matchName), `SVG 含荐色回填色名与色值（${matchName} ${matchHex}）`);
+    // ZWORK-46：C 行「色名 · 色号」口径（荐色回填后导出同步；HEX 色点参考位）
+    const [matchCode, matchCn] = matchName.split(' · ');
+    assert(
+      svg.includes(`${matchCn} · ${matchCode}`),
+      `SVG 含荐色回填「色名 · 色号」段（${matchCn} · ${matchCode}）`,
+    );
+    assert(svg.includes(matchHex), `SVG 右上角色点取荐色回填色值（${matchHex}）`);
     assert(svg.includes('<path'), 'SVG 引线为矢量 <path>');
 
     // PDF：单页排版、页面 = 物理 A4 横版（ZWORK-42 修订①一口径）

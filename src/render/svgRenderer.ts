@@ -27,7 +27,6 @@ import {
   cardTitleLabel,
   colorLabelText,
   CNAME_PLACEHOLDER,
-  CARD_HEX_SIZE,
   CARD_PAD_X,
   CARD_ROW_SIZE,
   CARD_TITLE_SIZE,
@@ -258,7 +257,7 @@ function cardEl(a: Annotation): string {
   const contentW = x + CARD_W - CARD_PAD_X - contentX;
   const rowY = (i: number) => bodyTop + i * (CARD_ROW_H + CARD_ROW_GAP) + CARD_ROW_H / 2;
 
-  // C 行：色名 ＋ #HEX 同排
+  // C 行：「色名 · 色号」并列（ZWORK-46 口径：色名前置；HEX 降为悬停/详情参考，卡面不内嵌）
   parts.push(
     textEl('C', {
       x: letterX,
@@ -271,26 +270,13 @@ function cardEl(a: Annotation): string {
   const nameSeg = colorLabelText(a);
   const isPlaceholder = nameSeg === CNAME_PLACEHOLDER;
   const rowFont = `400 ${CARD_ROW_SIZE}px ${FONT_STACK}`;
-  const hexFont = `500 ${CARD_HEX_SIZE}px ${FONT_MONO}`;
-  const hexW = measureText(a.color.hex, hexFont);
-  const cnameText = fitText(nameSeg, contentW - hexW - 8, rowFont);
-  const cnameW = measureText(cnameText, rowFont);
+  const cnameText = fitText(nameSeg, contentW, rowFont);
   parts.push(
     textEl(cnameText, {
       x: contentX,
       y: rowY(0),
       size: CARD_ROW_SIZE,
       fill: isPlaceholder ? COLOR.ink3 : COLOR.ink1,
-    }),
-  );
-  parts.push(
-    textEl(a.color.hex, {
-      x: contentX + cnameW + 8,
-      y: rowY(0),
-      size: CARD_HEX_SIZE,
-      fill: COLOR.ink1,
-      weight: 500,
-      mono: true,
     }),
   );
 

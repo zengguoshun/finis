@@ -160,7 +160,7 @@ async function main() {
     const clickY = (600 * fitScale * k + oy) * zoom + panY + stageBox.y;
     await page.mouse.click(clickX, clickY);
     await page.waitForSelector('.anno-card', { timeout: 5000 });
-    const hex = await page.inputValue('.anno-card .hex');
+    const hex = (await page.evaluate(() => window.__CMF_TEST__.snapshot())).annotations.at(-1).hex;
     assert(hex === '#6E7F93', `纸面上打点取色 HEX 正确（${hex}，坐标经纸面适配框换算）`);
     console.log('[4/7] 300DPI = 3508×2480px + 纸面打点取色 OK');
 

@@ -21,6 +21,13 @@ import { planLayout, type Expand } from '../core/autoLayout';
 import { imageRectOf } from '../core/geometry';
 import { clampDpi, DPI_DEFAULT } from '../core/layoutCanvas';
 import type { ColorSwatch } from '../core/colorLibrary';
+import {
+  loadCombos,
+  saveCombo as upsertCombo,
+  useCombo as bumpCombo,
+  type ComboDraft,
+  type ComboRecord,
+} from '../core/comboLibrary';
 import { emptyHistory, forget, popUndo, pushCreate, type History } from '../core/history';
 import { findInView, nextViewLabel } from '../core/multiView';
 import { DEFAULT_VIEW } from '../core/summaryTable';
@@ -70,6 +77,11 @@ export interface AppState {
   locate: { id: string; seq: number } | null;
   /** 用户色卡（导入 ＋ 收回数据库入库）：与内置库合并参与荐色与检索 */
   userSwatches: ColorSwatch[];
+  /**
+   * CMF 组合记录层（ZWORK-46）：色名 × 色号 × M × F 四元组＋使用频次。
+   * 色名驱动自动填充 / 多组合候选 / M/F 历史组合置顶的数据源；localStorage 持久化（App 层回写）。
+   */
+  combos: ComboRecord[];
 }
 
 export const initialState: AppState = {
@@ -97,6 +109,8 @@ export const initialState: AppState = {
   floatPanel: null,
   locate: null,
   userSwatches: [],
+  // 组合库随启动恢复（localStorage；无存储环境降级内存态空库）
+  combos: loadCombos(),
 };
 
 export type Action =
@@ -148,7 +162,11 @@ export type Action =
   | { type: 'SET_SUMMARY_OPEN'; open: boolean }
   /** 点行定位标注 / 快速定位标签 / 跨视图定位浮层：切到标注所属视图并让画布把锚点平移居中 */
   | { type: 'LOCATE'; id: string }
-  | { type: 'ADD_SWATCHES'; swatches: ColorSwatch[] };
+  | { type: 'ADD_SWATCHES'; swatches: ColorSwatch[] }
+  /** 存为常用组合（ZWORK-46）：四元组回写组合库（命中同组合 = 使用频次 +1） */
+  | { type: 'SAVE_COMBO'; draft: ComboDraft }
+  /** 应用整组带入（ZWORK-46）：组合使用频次 +1（历史组合置顶排序依据） */
+  | { type: 'USE_COMBO'; id: string };
 
 /** 映射当前视图（scene / view 镜像随动；单写入点保证镜像与 views 一致） */
 function mapActiveView(state: AppState, fn: (v: ViewDoc) => ViewDoc): AppState {
@@ -485,6 +503,10 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case 'ADD_SWATCHES':
       return { ...state, userSwatches: [...state.userSwatches, ...action.swatches] };
+    case 'SAVE_COMBO':
+      return { ...state, combos: upsertCombo(state.combos, action.draft) };
+    case 'USE_COMBO':
+      return { ...state, combos: bumpCombo(state.combos, action.id) };
     default:
       return state;
   }

@@ -71,7 +71,7 @@ async function main() {
     const pt = await toScreen(800, 600);
     await page.mouse.click(pt.x, pt.y);
     await page.waitForSelector('.anno-card', { timeout: 10000 });
-    const hex = await page.inputValue('.anno-card .hex');
+    const hex = (await page.evaluate(() => window.__CMF_TEST__.snapshot())).annotations.at(-1).hex;
     assert(hex === '#6E7F93', `自动取色 HEX 正确（${hex}）`);
     await page.fill('.anno-card .row:has-text("M") input.field', '铝合金 ADC12');
     await page.waitForTimeout(150);

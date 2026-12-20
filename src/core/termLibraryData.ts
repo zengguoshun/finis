@@ -1,0 +1,175 @@
+/**
+ * 内置术语数据（ZWORK-46 · 与 ZWORK-38 termLibraryData 口径对齐）：
+ * 材质 65 项 / 工艺 76 项，按行业分组。
+ * 计数基准：毛桃设计基准 docs/design-reference/README.md §三「材料库 65 项、工艺库 76 项」。
+ * 数据为自整理行业常用术语（非商用库文件），HEX/色值无关，纯文本，可被 CSV/JSON 导入库覆盖扩展。
+ */
+
+export interface RawTerm {
+  group: string;
+  label: string;
+}
+
+/** 材质库 65 项（分组计数：塑料/高分子 20 · 金属 18 · 玻璃/陶瓷 7 · 橡胶/弹性体 8 · 复合/天然/其他 12） */
+export const MATERIAL_TERMS: RawTerm[] = [
+  // 塑料/高分子（20）
+  { group: '塑料/高分子', label: 'ABS' },
+  { group: '塑料/高分子', label: 'PC（聚碳酸酯）' },
+  { group: '塑料/高分子', label: 'PP（聚丙烯）' },
+  { group: '塑料/高分子', label: 'PE（聚乙烯）' },
+  { group: '塑料/高分子', label: 'PS（聚苯乙烯）' },
+  { group: '塑料/高分子', label: 'PMMA（亚克力）' },
+  { group: '塑料/高分子', label: 'POM（赛钢）' },
+  { group: '塑料/高分子', label: 'PA6（尼龙 6）' },
+  { group: '塑料/高分子', label: 'PA66（尼龙 66）' },
+  { group: '塑料/高分子', label: 'PBT' },
+  { group: '塑料/高分子', label: 'PET' },
+  { group: '塑料/高分子', label: 'PVC' },
+  { group: '塑料/高分子', label: 'TPU' },
+  { group: '塑料/高分子', label: 'TPE' },
+  { group: '塑料/高分子', label: 'TPV' },
+  { group: '塑料/高分子', label: 'ASA' },
+  { group: '塑料/高分子', label: 'PPO' },
+  { group: '塑料/高分子', label: 'PPS' },
+  { group: '塑料/高分子', label: 'LCP' },
+  { group: '塑料/高分子', label: 'PC/ABS（合金）' },
+  // 金属（18）
+  { group: '金属', label: '铝合金 6061' },
+  { group: '金属', label: '铝合金 ADC12' },
+  { group: '金属', label: '铝合金 5052' },
+  { group: '金属', label: '铝合金 7075' },
+  { group: '金属', label: '铸铝 A380' },
+  { group: '金属', label: '不锈钢 304' },
+  { group: '金属', label: '不锈钢 316' },
+  { group: '金属', label: '不锈钢 201' },
+  { group: '金属', label: '冷轧钢板 SPCC' },
+  { group: '金属', label: '镀锌钢板 SECC' },
+  { group: '金属', label: '铜 H62' },
+  { group: '金属', label: '黄铜' },
+  { group: '金属', label: '磷青铜' },
+  { group: '金属', label: '锌合金 ZDC2' },
+  { group: '金属', label: '镁合金 AZ91D' },
+  { group: '金属', label: '钛合金 TC4' },
+  { group: '金属', label: '铸铁' },
+  { group: '金属', label: '纯铁' },
+  // 玻璃/陶瓷（7）
+  { group: '玻璃/陶瓷', label: '钢化玻璃' },
+  { group: '玻璃/陶瓷', label: '高硼硅玻璃' },
+  { group: '玻璃/陶瓷', label: '普通玻璃' },
+  { group: '玻璃/陶瓷', label: '微晶玻璃' },
+  { group: '玻璃/陶瓷', label: '氧化铝陶瓷' },
+  { group: '玻璃/陶瓷', label: '氧化锆陶瓷' },
+  { group: '玻璃/陶瓷', label: '日用陶瓷' },
+  // 橡胶/弹性体（8）
+  { group: '橡胶/弹性体', label: '硅胶（LSR）' },
+  { group: '橡胶/弹性体', label: '天然橡胶 NR' },
+  { group: '橡胶/弹性体', label: '丁腈橡胶 NBR' },
+  { group: '橡胶/弹性体', label: '氯丁橡胶 CR' },
+  { group: '橡胶/弹性体', label: '氟橡胶 FKM' },
+  { group: '橡胶/弹性体', label: '三元乙丙 EPDM' },
+  { group: '橡胶/弹性体', label: '聚氨酯橡胶' },
+  { group: '橡胶/弹性体', label: '丁苯橡胶 SBR' },
+  // 复合/天然/其他（12）
+  { group: '复合/天然/其他', label: '碳纤维复合材料（CFRP）' },
+  { group: '复合/天然/其他', label: '玻纤增强塑料（GF）' },
+  { group: '复合/天然/其他', label: '木塑复合材料（WPC）' },
+  { group: '复合/天然/其他', label: '竹材' },
+  { group: '复合/天然/其他', label: '实木' },
+  { group: '复合/天然/其他', label: '人造板材' },
+  { group: '复合/天然/其他', label: '头层皮革' },
+  { group: '复合/天然/其他', label: 'PU 皮革' },
+  { group: '复合/天然/其他', label: '涤纶织物' },
+  { group: '复合/天然/其他', label: '尼龙织物' },
+  { group: '复合/天然/其他', label: '光敏树脂（3D 打印）' },
+  { group: '复合/天然/其他', label: 'SLS 尼龙（3D 打印）' },
+];
+
+/** 工艺库 76 项（分组计数：机械/前处理 10 · 涂装 12 · 电镀/化学镀 10 · 阳极/转化膜 8 ·
+ *  模内装饰/转印 6 · 印刷/镭雕 9 · 纹理/蚀刻 7 · 成型/连接 10 · 玻璃/陶瓷工艺 4） */
+export const PROCESS_TERMS: RawTerm[] = [
+  // 机械/前处理（10）
+  { group: '机械/前处理', label: '喷砂' },
+  { group: '机械/前处理', label: '镜面抛光' },
+  { group: '机械/前处理', label: '拉丝' },
+  { group: '机械/前处理', label: '喷丸' },
+  { group: '机械/前处理', label: '滚光' },
+  { group: '机械/前处理', label: '研磨' },
+  { group: '机械/前处理', label: 'CNC 精铣' },
+  { group: '机械/前处理', label: '车削' },
+  { group: '机械/前处理', label: '冲压' },
+  { group: '机械/前处理', label: '锻造' },
+  // 涂装（12）
+  { group: '涂装', label: 'UV 喷涂' },
+  { group: '涂装', label: 'PU 喷涂' },
+  { group: '涂装', label: '烤漆' },
+  { group: '涂装', label: '粉末喷涂' },
+  { group: '涂装', label: '电泳涂装' },
+  { group: '涂装', label: '氟碳喷涂' },
+  { group: '涂装', label: '橡胶漆（弹性漆）' },
+  { group: '涂装', label: 'UV 光油' },
+  { group: '涂装', label: '水性喷涂' },
+  { group: '涂装', label: '金属漆' },
+  { group: '涂装', label: '珠光漆' },
+  { group: '涂装', label: '哑光喷涂' },
+  // 电镀/化学镀（10）
+  { group: '电镀/化学镀', label: '镀铬' },
+  { group: '电镀/化学镀', label: '镀镍' },
+  { group: '电镀/化学镀', label: '镀锌' },
+  { group: '电镀/化学镀', label: '镀金' },
+  { group: '电镀/化学镀', label: '镀银' },
+  { group: '电镀/化学镀', label: '镀锡' },
+  { group: '电镀/化学镀', label: '化学镀镍' },
+  { group: '电镀/化学镀', label: '真空电镀（PVD）' },
+  { group: '电镀/化学镀', label: '离子镀' },
+  { group: '电镀/化学镀', label: '水电镀' },
+  // 阳极/转化膜（8）
+  { group: '阳极/转化膜', label: '阳极氧化' },
+  { group: '阳极/转化膜', label: '硬质阳极氧化' },
+  { group: '阳极/转化膜', label: '微弧氧化' },
+  { group: '阳极/转化膜', label: '化学氧化（导电氧化）' },
+  { group: '阳极/转化膜', label: '铬酸盐钝化' },
+  { group: '阳极/转化膜', label: '磷化' },
+  { group: '阳极/转化膜', label: '发黑' },
+  { group: '阳极/转化膜', label: '阳极氧化染色' },
+  // 模内装饰/转印（6）
+  { group: '模内装饰/转印', label: 'IMD（模内装饰）' },
+  { group: '模内装饰/转印', label: 'IML（模内贴标）' },
+  { group: '模内装饰/转印', label: 'IMR（模内转印）' },
+  { group: '模内装饰/转印', label: '水转印' },
+  { group: '模内装饰/转印', label: '热转印' },
+  { group: '模内装饰/转印', label: '3D 曲面转印' },
+  // 印刷/镭雕（9）
+  { group: '印刷/镭雕', label: '丝印' },
+  { group: '印刷/镭雕', label: '移印' },
+  { group: '印刷/镭雕', label: 'UV 平板打印' },
+  { group: '印刷/镭雕', label: '镭雕（激光雕刻）' },
+  { group: '印刷/镭雕', label: '激光打标' },
+  { group: '印刷/镭雕', label: '烫金' },
+  { group: '印刷/镭雕', label: '热压印（压纹）' },
+  { group: '印刷/镭雕', label: '胶印' },
+  { group: '印刷/镭雕', label: '3D 浮雕打印' },
+  // 纹理/蚀刻（7）
+  { group: '纹理/蚀刻', label: '晒纹（模具蚀纹）' },
+  { group: '纹理/蚀刻', label: 'EDM 火花纹' },
+  { group: '纹理/蚀刻', label: '化学蚀刻纹理' },
+  { group: '纹理/蚀刻', label: '皮纹' },
+  { group: '纹理/蚀刻', label: '磨砂纹理' },
+  { group: '纹理/蚀刻', label: '亚光蚀纹' },
+  { group: '纹理/蚀刻', label: '镜面蚀纹' },
+  // 成型/连接（10）
+  { group: '成型/连接', label: '注塑成型' },
+  { group: '成型/连接', label: '双色注塑' },
+  { group: '成型/连接', label: '包胶注塑' },
+  { group: '成型/连接', label: '压铸成型' },
+  { group: '成型/连接', label: '钣金折弯' },
+  { group: '成型/连接', label: '激光焊接' },
+  { group: '成型/连接', label: '超声波焊接' },
+  { group: '成型/连接', label: '铆接' },
+  { group: '成型/连接', label: '螺接' },
+  { group: '成型/连接', label: 'CNC 加工' },
+  // 玻璃/陶瓷工艺（4）
+  { group: '玻璃/陶瓷工艺', label: '玻璃热弯' },
+  { group: '玻璃/陶瓷工艺', label: '玻璃钢化' },
+  { group: '玻璃/陶瓷工艺', label: '陶瓷釉面' },
+  { group: '玻璃/陶瓷工艺', label: '玻璃镀膜' },
+];

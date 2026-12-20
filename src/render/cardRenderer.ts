@@ -10,7 +10,6 @@ import {
   CARD_ROW_H,
   CARD_W,
   COLOR,
-  FONT_MONO,
   FONT_STACK,
 } from '../core/constants';
 
@@ -29,12 +28,13 @@ export const PNAME_PLACEHOLDER = '未命名部件';
 export const CARD_TITLE_SIZE = 20;
 /** 字段行字号（字母前缀加粗同号；参考图比例 ≈ 卡宽 0.048） */
 export const CARD_ROW_SIZE = 15;
-/** C 行 #HEX 数值段（mono） */
+/** C 行 #HEX 参考字号（ZWORK-46：HEX 降为悬停/详情参考位后仅详情弹窗使用） */
 export const CARD_HEX_SIZE = 14;
 
-/** C 行色名段：荐色回填的「色号 · 色名」，无则占位 */
+/** C 行展示口径（ZWORK-46 冻结边界）：「色名 · 色号」并列（色名前置、色号为主），
+ *  HEX 降为悬停/详情参考，卡面不再内嵌；无值落占位「未命名色」 */
 export function colorLabelText(a: Annotation): string {
-  const segs = [a.colorCode, a.colorName].filter((s): s is string => !!s);
+  const segs = [a.colorName, a.colorCode].filter((s): s is string => !!s);
   return segs.length ? segs.join(' · ') : CNAME_PLACEHOLDER;
 }
 
@@ -132,6 +132,7 @@ function drawEdgeBadge(ctx: CanvasRenderingContext2D, a: Annotation): void {
 /**
  * 标注卡（ZWORK-36 参考图版式；编辑态由 HTML 覆盖层承担，canvas 版用于导出与只读展示）：
  * 标题行加粗「P07 · 部件名称」＋右上角色点 → C/M/F/N 四行纯文本（字母加粗、无输入框痕迹）；
+ * C 行 ZWORK-46 口径＝「色名 · 色号」并列（HEX 降为悬停/详情参考，卡面不内嵌）；
  * 卡面圆角（token --r-card）/ 细描边 / 留白节奏对齐参考图；圆徽压右缘、斜角引线保持现状。
  */
 export function drawCard(
@@ -181,23 +182,16 @@ export function drawCard(
   const contentW = x + CARD_W - CARD_PAD_X - contentX;
   const rowY = (i: number) => bodyTop + i * (CARD_ROW_H + CARD_ROW_GAP) + FIELD_H / 2;
 
-  // C 行：色名 ＋ #HEX 同排（色名段含荐色色号，HEX 走 mono 数值段）
+  // C 行：「色名 · 色号」并列（ZWORK-46 口径：色名前置；HEX 降为悬停/详情参考，卡面不内嵌）
   drawRowLetter(ctx, letterX, rowY(0), 'C');
   const nameSeg = colorLabelText(a);
   const isPlaceholder = nameSeg === CNAME_PLACEHOLDER;
-  const hexFont = `500 ${CARD_HEX_SIZE}px ${FONT_MONO}`;
-  ctx.font = hexFont;
-  const hexW = ctx.measureText(a.color.hex).width;
   const rowFont = `400 ${CARD_ROW_SIZE}px ${FONT_STACK}`;
   ctx.font = rowFont;
-  const cnameText = fitText(ctx, nameSeg, contentW - hexW - 8);
-  const cnameW = ctx.measureText(cnameText).width;
+  const cnameText = fitText(ctx, nameSeg, contentW);
   ctx.fillStyle = isPlaceholder ? COLOR.ink3 : COLOR.ink1;
   ctx.textBaseline = 'middle';
   ctx.fillText(cnameText, contentX, rowY(0) + 0.5);
-  ctx.fillStyle = COLOR.ink1;
-  ctx.font = hexFont;
-  ctx.fillText(a.color.hex, contentX + cnameW + 8, rowY(0) + 0.5);
 
   // M / F / N 行
   const rows: Array<[string, string, string]> = [

@@ -20,7 +20,7 @@ interface MenuState {
  * CMF 规格汇总表（Phase 4 A · ZWORK-22，基准 docs/design-reference/ref-13）。
  *
  * - 表列 # / 部件名称 / 颜色 / 材料 / 表面工艺 / 视图，与标注卡 C/M/F/N 映射一致
- *   （颜色列 = 色点＋色名＋HEX）；
+ *   （颜色列 = 色点＋「色名 · 色号」＋HEX 参考位，ZWORK-46 口径）；
  * - 超出页高自动分页（core/summaryTable.paginateSummary）；
  * - ID 关联双向联动：点行定位标注（LOCATE 锚点居中）、点标注高亮行（选中行高亮＋滚动到行）；
  * - 双击行打开属性编辑（SummaryPropsDialog）；右键菜单：删除 / 收回数据库 / 快速定位标签。
@@ -181,7 +181,10 @@ export default function SummaryTablePanel() {
                         <span className="sm-swatch" style={{ background: r.colorHex }} />
                         <span className="sm-color-txt">
                           <span className="sm-cname">{r.colorLabel}</span>
-                          <span className="sm-chex">{r.colorHex}</span>
+                          {/* HEX 参考位（ZWORK-46：色号为主，HEX 悬停/小字参考） */}
+                          <span className="sm-chex" title={`参考 HEX ${r.colorHex}`}>
+                            {r.colorHex}
+                          </span>
                         </span>
                       </div>
                     </td>

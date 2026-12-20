@@ -419,17 +419,18 @@ button.locate-chip:hover {
   color: var(--lime-ink);
 }
 .anno-card-body .cseg {
+  /* C 行两格（ZWORK-46）：色名（前置）＋ 色号 */
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-1);
 }
-.anno-card-body .csep {
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  color: var(--ink-2);
-  white-space: nowrap;
+.anno-card-body .cseg .sg-wrap:nth-child(1) {
+  flex: 1 1 55%;
+}
+.anno-card-body .cseg .sg-wrap:nth-child(2) {
+  flex: 1 1 45%;
 }
 .anno-card .field {
   /* 毛边输入（纯文本口径）：常态不显输入框描边，聚焦才显框（ZWORK-36 非编辑态由 canvas 承担） */
@@ -471,6 +472,12 @@ button.locate-chip:hover {
   font-weight: 500;
   letter-spacing: 0.5px;
 }
+.anno-card .field.ccode {
+  /* C 行色号格：mono 数值感（色号为主口径） */
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.3px;
+}
 .anno-card .field.hex.bad {
   /* HEX 手改实时校验：非法显错误态，blur 回滚＋toast 提示（拍板 D4-A） */
   border-color: var(--err);
@@ -483,6 +490,79 @@ button.locate-chip:hover {
   justify-content: flex-end;
   gap: var(--space-2);
   padding: 0 var(--space-4);
+}
+.combo-save {
+  /* 「存为常用组合」（ZWORK-46）：新组合候选显式回写入口，贴左 */
+  margin-right: auto;
+  font-size: var(--fs-meta);
+}
+
+/* ===== 建议浮层（SuggestInput：分组下拉 / 键盘 ↑↓ Enter Esc / 手输兼容） ===== */
+.sg-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.sg-wrap > .field {
+  width: 100%;
+}
+.sg-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  box-shadow: var(--sh-card);
+  max-height: 216px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.sg-title {
+  padding: 6px 8px 3px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sg-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: var(--fs-meta);
+  color: var(--ink-1);
+}
+.sg-item.active {
+  background: var(--accent-weak);
+}
+.sg-label {
+  flex: none;
+  max-width: 55%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sg-sub {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sg-badge {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  color: var(--ink-2);
 }
 
 /* ===== 导出弹窗（480px 模态） ===== */

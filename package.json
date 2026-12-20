@@ -19,6 +19,7 @@
     "selftest:expand": "node scripts/selftest-expand.mjs",
     "selftest:suggest": "node scripts/selftest-suggest.mjs",
     "selftest:colorpick": "node scripts/selftest-colorpick.mjs",
+    "selftest:combo": "node scripts/selftest-combo.mjs",
     "selftest:summary": "node scripts/selftest-summary.mjs",
     "selftest:multiview": "node scripts/selftest-multiview.mjs",
     "selftest:book": "node scripts/selftest-book.mjs",

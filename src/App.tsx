@@ -8,6 +8,7 @@ import FloatingPanel from './components/FloatingPanel';
 import ColorLibraryPanel from './components/ColorLibraryPanel';
 import SummaryTablePanel from './components/SummaryTablePanel';
 import { useAppDispatch, useAppState } from './state/store';
+import { persistCombos } from './core/comboLibrary';
 import { loadImageFile, validateFile } from './utils/file';
 import { buildClownAnnotations, segmentClown } from './core/clown';
 import { autoLayout } from './core/autoLayout';
@@ -198,6 +199,11 @@ export default function App() {
     [dispatch, state.scene, state.nextIndex],
   );
 
+  // 组合库回写 localStorage（ZWORK-46）：组合随编辑即时落盘，刷新/重开不丢「存为常用」
+  useEffect(() => {
+    persistCombos(state.combos);
+  }, [state.combos]);
+
   // e2e 自测只读钩子（不参与业务逻辑）：npm run selftest:clown 读取建标结果
   useEffect(() => {
     (window as unknown as { __CMF_TEST__?: unknown }).__CMF_TEST__ = {
@@ -233,6 +239,8 @@ export default function App() {
           partName: a.partName ?? '',
           colorName: a.colorName ?? null,
           colorCode: a.colorCode ?? null,
+          material: a.material,
+          process: a.process,
           view: a.view ?? null,
           anchorLocked: a.anchorLocked === true,
         })),

@@ -4,7 +4,8 @@ import { colorLabelText } from '../render/cardRenderer';
 /**
  * CMF 规格汇总表（Phase 4 A · ZWORK-22）：标注 → 汇总表行映射、超出页高自动分页、ID 关联同步。
  *
- * - 字段与标注卡 C/M/F/N 映射一致：颜色列 = 色点＋色名＋HEX（色名段与卡片 C 行同口径 colorLabelText）；
+ * - 字段与标注卡 C/M/F/N 映射一致：颜色列 = 色点＋「色名 · 色号」＋HEX 参考位
+ *   （色名段与卡片 C 行同口径 colorLabelText，ZWORK-46 口径）；
  * - 分页纯函数：每页行数由「页体高 ÷ 行高」推导，输出只取决于输入行（幂等、不改数据）；
  * - ID 关联同步：行 ↔ 标注按 id 双向定位（点行定位标注 / 点标注高亮行 / 快速定位标签）。
  */
@@ -34,7 +35,7 @@ export interface SummaryRow {
   partName: string;
   /** 颜色列 HEX（色点底色同值） */
   colorHex: string;
-  /** 颜色列色名段：`色号 · 色名` / 未命名色（与卡片 C 行同口径） */
+  /** 颜色列色名段：`色名 · 色号` / 未命名色（与卡片 C 行同口径，ZWORK-46 色名前置） */
   colorLabel: string;
   /** M 行：材料 */
   material: string;

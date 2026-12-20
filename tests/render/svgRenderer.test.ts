@@ -68,13 +68,24 @@ describe('内容勾选（取消勾选项不出现在成品里）', () => {
 
   it('标注卡：勾选画卡片与字段文本，取消则不出现（锚点仍随标注绘制，与画布一致）', () => {
     const on = buildSceneSvg(sceneOf([ann()]), ALL, HREF);
-    expect(on).toContain('#6E7F93'); // C 行 #HEX 同排
+    expect(on).toContain('未命名色'); // C 行「色名 · 色号」段占位（ZWORK-46 口径）
+    expect(on).toContain('fill="#6E7F93"'); // 右上角色点仍取当前色（不变）
     const off = buildSceneSvg(sceneOf([ann()]), { ...ALL, cards: false }, HREF);
     expect(off).not.toContain('未命名色'); // C 行色名段随卡片退役
     expect(off).not.toContain('铝合金 ADC12');
     expect(off).toContain('<circle cx="100" cy="100" r="6"'); // 锚点（双环圆点）
     // 编号圆徽随卡片绘制（视觉规范 2.0：编号在卡片边缘，锚点仅环＋实心点）
     expect(off).not.toContain('>1</text>');
+  });
+
+  it('C 行 ZWORK-46 口径：「色名 · 色号」并列一段文本，HEX 降为悬停/详情参考不内嵌', () => {
+    const svg = buildSceneSvg(
+      sceneOf([ann({ colorName: '苔藇绿', colorCode: 'RAL 6011' })]),
+      ALL,
+      HREF,
+    );
+    expect(svg).toContain('>苔藇绿 · RAL 6011</text>');
+    expect(svg).not.toMatch(/<text[^>]*>#6E7F93/); // 卡面不再内嵌 HEX 数值段
   });
 });
 
@@ -93,7 +104,6 @@ describe('SVG 文本可选中/可编辑（<text> 元素）', () => {
       '铝合金 ADC12',
       '喷砂阳极',
       '色差 ΔE≤3.0',
-      '#6E7F93',
     ]) {
       expect(svg).toMatch(new RegExp(`<text[^>]*>${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</text>`));
     }
@@ -134,7 +144,7 @@ describe('SVG 文本可选中/可编辑（<text> 元素）', () => {
 describe('导出恒为卡体（ZWORK-36 去收起化）', () => {
   it('卡体常驻：无收起态徽标分支（collapsed 字段已删、⌀28 徽标退役）', () => {
     const svg = buildSceneSvg(sceneOf([ann()]), ALL, HREF);
-    expect(svg).toContain('#6E7F93'); // 卡体 C 行随卡导出
+    expect(svg).toContain('fill="#6E7F93"'); // 卡体随卡导出（右上角色点同源色）
     expect(svg).not.toContain('r="14"'); // 收起态 ⌀28 徽标不复存在
   });
 

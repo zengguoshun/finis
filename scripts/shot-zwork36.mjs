@@ -107,8 +107,8 @@ async function main() {
       await page.mouse.click(p.x, p.y);
       await page.waitForSelector('.anno-card', { timeout: 5000 });
       await page.fill('.anno-card input[placeholder="点击输入部件名称"]', s.partName);
-      // HEX 先填（手改色值会清荐色回填的色名），色名后填（ZWORK-34 ② 可编辑口径）
-      await page.fill('.anno-card .field.hex', s.hex);
+      // ZWORK-46：卡面 C 行＝「色名（前置）＋ 色号」两格，HEX 降为悬停/详情参考——
+      // 样本 HEX 不再从卡面写入（色点显示取色结果），M / F / N 与色名照旧
       await page.fill('.anno-card .row:has-text("M") input.field', s.material);
       await page.fill('.anno-card .row:has-text("F") input.field', s.process);
       if (s.note) await page.fill('.anno-card .row:has-text("N") input.field', s.note);

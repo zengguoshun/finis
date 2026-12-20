@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useAppDispatch } from '../state/store';
 import { hexToRgb, parseHexInput } from '../core/color';
-import { CNAME_PLACEHOLDER, colorLabelText } from '../render/cardRenderer';
+import { CNAME_PLACEHOLDER } from '../render/cardRenderer';
 import type { Annotation } from '../types/annotation';
+import SuggestInput from './SuggestInput';
+import TermInput from './TermInput';
+import { useComboEdit } from './useComboEdit';
 
 interface Props {
   annotation: Annotation;
@@ -13,6 +16,8 @@ interface Props {
  * 属性编辑弹窗（Phase 4 A · ZWORK-22「双击行直接打开属性编辑」，基准 ref-13 右侧 PROPS 面板）。
  *
  * - 字段与标注卡 C/M/F/N 映射一致，另含汇总表列字段：部件名称 / 视图；
+ * - ZWORK-46 C 行口径：「色名（前置）＋ 色号」两格＋联动下拉（与卡片编辑器同源 useComboEdit），
+ *   HEX 降为**详情参考位**（此处可手改，口径与卡片悬停参考一致）；
  * - 编辑即时写回标注（UPDATE_ANNOTATION），表格行与画布卡同步刷新（ID 关联）；
  * - HEX 手改与标注卡同口径（拍板 D4-A）：合法即时归一化提交，非法 blur 回滚＋提示。
  */
@@ -20,6 +25,7 @@ export default function SummaryPropsDialog({ annotation, onClose }: Props) {
   const dispatch = useAppDispatch();
   /** HEX 手改草稿：null = 显示仓库值；输入中间态只留本地 */
   const [hexDraft, setHexDraft] = useState<string | null>(null);
+  const combo = useComboEdit(annotation);
 
   const update = (patch: Partial<Annotation>) =>
     dispatch({ type: 'UPDATE_ANNOTATION', id: annotation.id, patch });
@@ -54,7 +60,6 @@ export default function SummaryPropsDialog({ annotation, onClose }: Props) {
 
   const displayHex = hexDraft ?? annotation.color.hex;
   const draftInvalid = hexDraft !== null && !parseHexInput(hexDraft).valid;
-  const nameSeg = colorLabelText(annotation);
 
   return (
     <div className="modal-mask" onPointerDown={onClose}>
@@ -83,13 +88,36 @@ export default function SummaryPropsDialog({ annotation, onClose }: Props) {
               onChange={(e) => update({ partName: e.target.value })}
             />
           </div>
-          <div className="row">
+          {/* C 行（ZWORK-46）：色名（前置）＋ 色号 两格＋联动下拉；HEX 降为详情参考位 */}
+          <div className="row crow">
             <div className="lb">颜色 C</div>
             <span
               className="sm-swatch"
               style={{ background: annotation.color.hex }}
               aria-hidden="true"
             />
+            <SuggestInput
+              className="field"
+              placeholder={CNAME_PLACEHOLDER}
+              value={annotation.colorName ?? ''}
+              onChange={(v) => update({ colorName: v || undefined })}
+              groups={combo.nameGroups(annotation.colorName ?? '')}
+              onPick={combo.onPickName}
+              onDismiss={combo.clearPicking}
+            />
+            <SuggestInput
+              className="field ccode"
+              placeholder="色号"
+              spellCheck={false}
+              value={annotation.colorCode ?? ''}
+              onChange={(v) => update({ colorCode: v || undefined })}
+              groups={combo.codeGroups(annotation.colorCode ?? '')}
+              onPick={combo.onPickCode}
+              onDismiss={combo.clearPicking}
+            />
+          </div>
+          <div className="row">
+            <div className="lb">参考 HEX</div>
             <input
               className={`field hex ${draftInvalid ? 'bad' : ''}`}
               value={displayHex}
@@ -111,26 +139,28 @@ export default function SummaryPropsDialog({ annotation, onClose }: Props) {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
             />
-            <span className={`sm-cname-inline ${nameSeg === CNAME_PLACEHOLDER ? 'ph' : ''}`}>
-              {nameSeg}
-            </span>
+            <div className="hint ellipsis">色号为准，HEX 仅屏幕渲染参考（悬停卡面同值）</div>
           </div>
           <div className="row">
             <div className="lb">材料 M</div>
-            <input
-              className="field"
-              placeholder="点击输入材料成型"
+            <TermInput
+              kind="material"
               value={annotation.material}
-              onChange={(e) => update({ material: e.target.value })}
+              onChange={(v) => update({ material: v })}
+              groups={combo.termGroups('material', annotation.material)}
+              onPick={(item) => combo.onPickTerm('material', item)}
+              onCommit={combo.onTermCommit}
             />
           </div>
           <div className="row">
             <div className="lb">工艺 F</div>
-            <input
-              className="field"
-              placeholder="点击输入表面处理"
+            <TermInput
+              kind="process"
               value={annotation.process}
-              onChange={(e) => update({ process: e.target.value })}
+              onChange={(v) => update({ process: v })}
+              groups={combo.termGroups('process', annotation.process)}
+              onPick={(item) => combo.onPickTerm('process', item)}
+              onCommit={combo.onTermCommit}
             />
           </div>
           <div className="row">
@@ -154,6 +184,12 @@ export default function SummaryPropsDialog({ annotation, onClose }: Props) {
           </div>
         </div>
         <div className="mf">
+          {/* 新组合候选（需求 6）：自定义值默认不回流，显式回写组合库 */}
+          {combo.candidate && (
+            <button className="btn ghost combo-save" onClick={combo.saveCandidate}>
+              存为常用组合
+            </button>
+          )}
           <button
             className="btn ghost"
             onClick={() => {

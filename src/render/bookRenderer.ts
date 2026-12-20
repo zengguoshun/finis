@@ -219,7 +219,7 @@ function drawAnnotationPage(
   });
 }
 
-/** 汇总表页（G1 表格渲染：斑马纹 / 色点＋色名＋HEX / 第 n / m 页） */
+/** 汇总表页（G1 表格渲染：斑马纹 / 色点＋「色名 · 色号」＋HEX 参考位 / 第 n / m 页） */
 function drawSummaryPage(
   ctx: CanvasRenderingContext2D,
   book: Book,
@@ -279,6 +279,7 @@ function drawSummaryPage(
           ctx.lineWidth = 0.5;
           ctx.strokeRect(x + 8, y + 8, 10, 10);
           text(ctx, row.colorLabel, x + 24, y + 13, { size: 8 });
+          // HEX 参考位（ZWORK-46：色号为主，HEX 降为小字参考）
           text(ctx, row.colorHex, x + 24, y + 23, { size: 7.5, mono: true, color: COLOR.ink2 });
           break;
         }

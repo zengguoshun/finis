@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { CARD_HEAD_H, CARD_W } from '../core/constants';
-import { hexToRgb, parseHexInput } from '../core/color';
 import { screenDeltaToScene } from '../core/viewport';
 import { CARD_TITLE_SIZE, CNAME_PLACEHOLDER, DOT_D, cardTitleLabel } from '../render/cardRenderer';
 import type { Annotation } from '../types/annotation';
 import { useAppDispatch } from '../state/store';
+import SuggestInput from './SuggestInput';
+import TermInput from './TermInput';
+import { useComboEdit } from './useComboEdit';
 
 interface Props {
   annotation: Annotation;
@@ -15,15 +17,15 @@ interface Props {
 }
 
 /**
- * 标注卡编辑覆盖层（HTML 输入；只读展示由 canvas 承担）——ZWORK-36 参考图版式：
- * 标题行加粗「P07 · 部件名称」（点击标题改部件名）＋右上角色点；C 行色名＋#HEX 同排；
- * M/F/N 纯文本口径（编辑态才显输入框，无描边「毛边」样式）。
+ * 标注卡编辑覆盖层（HTML 输入；只读展示由 canvas 承担）——ZWORK-46 C 行改造：
+ * C 行编辑态＝「色名（前置）＋ 色号」两格（色名为主键入口，联动下拉整组带入）；
+ * M / F 为「可输入＋可下拉」（基础库 ＋ 该色名历史组合置顶）；
+ * HEX 降为悬停参考（详情参考见属性编辑弹窗）；右上角色点不变；不动打点/引线/布局。
  */
 export default function AnnotationCard({ annotation, x, y, scale }: Props) {
   const dispatch = useAppDispatch();
   const materialRef = useRef<HTMLInputElement>(null);
-  /** HEX 手改草稿：null = 显示仓库值；输入中间态只留本地（不污染数据/导出） */
-  const [hexDraft, setHexDraft] = useState<string | null>(null);
+  const combo = useComboEdit(annotation);
 
   // 打点后自动聚焦「材料」（rAF 兜底：点击画布的默认聚焦行为之后再夺回焦点）。
   // preventScroll：聚焦不触发浏览器滚动（overflow:hidden 舞台会被滚出 scrollLeft，
@@ -77,26 +79,6 @@ export default function AnnotationCard({ annotation, x, y, scale }: Props) {
     window.addEventListener('pointercancel', up);
   };
 
-  // HEX 手改校验（拍板 D4-A）：合法即时归一化提交；blur 时非法回滚上一合法值＋提示
-  const commitHexDraft = (raw: string | null) => {
-    setHexDraft(null);
-    if (raw === null) return;
-    const { valid, normalized } = parseHexInput(raw);
-    if (valid && normalized) {
-      update({
-        color: { hex: normalized, ...hexToRgb(normalized)! },
-        // 手改色值后荐色回填失效（Phase 2 E 重新荐色）
-        colorCode: undefined,
-        colorName: undefined,
-      });
-    } else if (raw !== annotation.color.hex) {
-      dispatch({ type: 'SHOW_TOAST', kind: 'err', text: '色值无效，已还原' });
-    }
-  };
-
-  const displayHex = hexDraft ?? annotation.color.hex;
-  const draftInvalid = hexDraft !== null && !parseHexInput(hexDraft).valid;
-
   return (
     <div
       className="anno-card"
@@ -130,60 +112,57 @@ export default function AnnotationCard({ annotation, x, y, scale }: Props) {
       </div>
 
       <div className="anno-card-body">
-        {/* C 行：色名 ＋ #HEX 同排（色名可编辑口径保持）；右上角色点取 C 行当前色 */}
+        {/* C 行：色名（前置）＋ 色号 两格（色名为主键入口；联动下拉见 useComboEdit）；
+            HEX 降为悬停参考（title），右上角色点取当前色（不变） */}
         <div className="row">
           <div className="pfx">C</div>
           <div className="cseg">
-            {/* 荐色色号（保留溯源，拍板 C4 推荐值）：色名可改，色号 / HEX 不动 */}
-            {annotation.colorCode && <span className="csep">{annotation.colorCode} ·</span>}
-            <input
-              className="field plain"
+            <SuggestInput
+              className="field cname"
               placeholder={CNAME_PLACEHOLDER}
+              title={`参考 HEX ${annotation.color.hex}（色号为准）`}
               value={annotation.colorName ?? ''}
-              onChange={(e) => update({ colorName: e.target.value || undefined })}
+              onChange={(v) => update({ colorName: v || undefined })}
+              groups={combo.nameGroups(annotation.colorName ?? '')}
+              onPick={combo.onPickName}
+              onDismiss={combo.clearPicking}
             />
-            <input
-              className={`field hex ${draftInvalid ? 'bad' : ''}`}
-              value={displayHex}
+            <SuggestInput
+              className="field ccode"
+              placeholder="色号"
+              title={`参考 HEX ${annotation.color.hex}（色号为准）`}
               spellCheck={false}
-              onChange={(e) => {
-                const raw = e.target.value;
-                setHexDraft(raw);
-                const { valid, normalized } = parseHexInput(raw);
-                if (valid && normalized) {
-                  update({
-                    color: { hex: normalized, ...hexToRgb(normalized)! },
-                    colorCode: undefined,
-                    colorName: undefined,
-                  });
-                }
-              }}
-              onBlur={() => commitHexDraft(hexDraft)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur();
-              }}
+              value={annotation.colorCode ?? ''}
+              onChange={(v) => update({ colorCode: v || undefined })}
+              groups={combo.codeGroups(annotation.colorCode ?? '')}
+              onPick={combo.onPickCode}
+              onDismiss={combo.clearPicking}
             />
           </div>
         </div>
 
         <div className="row">
           <div className="pfx">M</div>
-          <input
-            ref={materialRef}
-            className="field plain"
-            placeholder="点击输入材料成型"
+          <TermInput
+            kind="material"
+            inputRef={materialRef}
             value={annotation.material}
-            onChange={(e) => update({ material: e.target.value })}
+            onChange={(v) => update({ material: v })}
+            groups={combo.termGroups('material', annotation.material)}
+            onPick={(item) => combo.onPickTerm('material', item)}
+            onCommit={combo.onTermCommit}
           />
         </div>
 
         <div className="row">
           <div className="pfx">F</div>
-          <input
-            className="field plain"
-            placeholder="点击输入表面处理"
+          <TermInput
+            kind="process"
             value={annotation.process}
-            onChange={(e) => update({ process: e.target.value })}
+            onChange={(v) => update({ process: v })}
+            groups={combo.termGroups('process', annotation.process)}
+            onPick={(item) => combo.onPickTerm('process', item)}
+            onCommit={combo.onTermCommit}
           />
         </div>
 
@@ -199,6 +178,12 @@ export default function AnnotationCard({ annotation, x, y, scale }: Props) {
       </div>
 
       <div className="anno-card-foot">
+        {/* 新组合候选（需求 6）：自定义值默认不回流，显式「存为常用组合」才回写组合库 */}
+        {combo.candidate && (
+          <button className="btn ghost combo-save" onClick={combo.saveCandidate}>
+            存为常用组合
+          </button>
+        )}
         <button
           className="btn ghost"
           onClick={() => dispatch({ type: 'DELETE_ANNOTATION', id: annotation.id })}
